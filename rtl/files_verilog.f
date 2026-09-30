@@ -1,0 +1,12 @@
+rtl/verilog/bram_sdp.v
+rtl/verilog/dct_1d.v
+rtl/verilog/dct_2d.v
+rtl/verilog/input_buffer.v
+rtl/verilog/quantizer.v
+rtl/verilog/zigzag_reorder.v
+rtl/verilog/huffman_encoder.v
+rtl/verilog/bitstream_packer.v
+rtl/verilog/jfif_writer.v
+rtl/verilog/axi4_lite_regs.v
+rtl/verilog/rgb_to_ycbcr.v
+rtl/verilog/mjpegzero_enc_top.v

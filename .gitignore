@@ -1,0 +1,17 @@
+# All generated stimuli, simulator libraries, images, logs and reports.
+/build/
+__pycache__/
+*.py[cod]
+.venv/
+*.vcd
+*.wlf
+*.wdb
+*.jou
+*.log
+transcript
+modelsim.ini
+.DS_Store
+Thumbs.db
+
+# Local source provenance records
+/.provenance/

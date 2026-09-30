@@ -1,0 +1,69 @@
+{
+  "project": "TinyMjpeg",
+  "date": "2026-09-30",
+  "executed_simulator": "ModelSim",
+  "runs": {
+    "verilog_all": {
+      "passed": 23,
+      "failed": 0,
+      "report": "reports/modelsim-verilog-all.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
+    "verilog_precision": {
+      "passed": 0,
+      "failed": 4,
+      "report": "reports/modelsim-verilog-precision.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
+    "vhdl_all": {
+      "passed": 23,
+      "failed": 0,
+      "report": "reports/modelsim-vhdl-all.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
+    "vhdl_precision": {
+      "passed": 0,
+      "failed": 4,
+      "report": "reports/modelsim-vhdl-precision.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    }
+  },
+  "unexecuted": [
+    "Icarus Verilog backend",
+    "GHDL/cocotb backend",
+    "GitHub Actions remote workflow",
+    "720p suite",
+    "synthesis/timing/hardware"
+  ],
+  "portability": {
+    "passed": 6,
+    "failed": 0,
+    "space_in_path": true,
+    "source_only_copy": true,
+    "report": "reports/portability-smoke.json"
+  },
+  "jpeg_checker_negative_test": {
+    "test": "reject_invalid_huffman_table",
+    "status": "PASS",
+    "rejected_with": "OSError",
+    "message": "broken data stream when reading image file",
+    "cross_language_byte_identical_frames": 22
+  },
+  "software_checks": [
+    {
+      "script": "verify_huffman_rom.py",
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "script": "verify_lite_quality.py",
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    {
+      "script": "verify_quality_scale.py",
+      "exit_code": 0,
+      "status": "PASS"
+    }
+  ]
+}

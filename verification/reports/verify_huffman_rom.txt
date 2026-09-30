@@ -1,0 +1,28 @@
+============================================================
+Huffman Table Verification (ITU-T T.81 Annex K)
+============================================================
+
+[1] Code counts vs BITS/VALS arrays
+  DC Luma: 12 codes — OK
+  DC Chroma: 12 codes — OK
+  AC Luma: 162 codes — OK
+  AC Chroma: 162 codes — OK
+
+[2] Prefix code property (no code is prefix of another)
+  DC Luma: OK
+  DC Chroma: OK
+  AC Luma: OK
+  AC Chroma: OK
+
+[3] Reference codes from ITU-T T.81 Annex K
+  DC Luma: 12 reference codes — OK
+  DC Chroma: 12 reference codes — OK
+  AC Luma: 11 reference codes — OK
+  AC Chroma: 11 reference codes — OK
+
+[4] ROM format (MSB-aligned 16-bit codes)
+  All 348 ROM entries correctly MSB-aligned — OK
+
+============================================================
+ALL TESTS PASSED
+============================================================

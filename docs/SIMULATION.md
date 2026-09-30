@@ -1,0 +1,164 @@
+# 功能仿真
+
+## 环境配置
+
+需要 Python 3.9 或更高版本。安装参考模型依赖：
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+根据 RTL 语言选择仿真工具，并将对应命令加入 PATH：
+
+| 仿真工具 | 支持的实现 | 所需命令 |
+| --- | --- | --- |
+| ModelSim / Questa | Verilog、VHDL | `vlib`、`vlog`、`vsim`；VHDL 另需 `vcom` |
+| Icarus Verilog | Verilog | `iverilog`、`vvp` |
+| GHDL + cocotb | VHDL | `ghdl`，以及 `requirements-cocotb.txt` 中的 Python 依赖 |
+
+ModelSim 的 VHDL 路径使用 SystemVerilog 测试平台，需要混合语言仿真支持。
+
+## 运行测试
+
+在项目根目录执行：
+
+```sh
+python scripts/run_sim.py --sim modelsim --language verilog --suite all
+python scripts/run_sim.py --sim modelsim --language vhdl --suite all
+python scripts/run_sim.py --sim icarus --suite all
+```
+
+`--language` 默认为 `verilog`，`--suite` 默认为 `smoke`。
+脚本按自身位置定位项目，可以从其他工作目录通过绝对路径调用。
+
+| 套件 | 测试内容 | 用例数 |
+| --- | --- | ---: |
+| `smoke` | Full/Lite × Q50/Q75/Q95，64×8 | 6 |
+| `regression` | smoke，以及 RGB、输入间隙、16×8、两帧、跨 MCU 行、EXIF、重启 | 20 |
+| `unit` | Zigzag 连续块、打包器反压、打包器重启 | 3 |
+| `all` | regression + unit | 23 |
+| `precision` | Full/Lite 的 Q100 小帧和 Q95 跨 MCU 行精度检查 | 4 |
+| `720p` | Full/Lite Q95，1280×720 | 2 |
+
+`regression` 中的跨 MCU 行用例为 Q75、64×16，其余边界用例采用 Q95。
+`all` 不包含 `precision` 和 `720p`。运行大帧测试：
+
+```sh
+python scripts/run_sim.py --sim modelsim --suite 720p
+```
+
+## 测试数据
+
+`scripts/generate_test_vectors.py` 离线生成 1280×720 RGB 测试图及其裁剪图像，
+然后输出 YUYV/RGB 激励、DCT/量化中间数据和参考 JPEG。
+图像使用确定的整数公式，包含三通道渐变与周期回绕；另有灰阶和棋盘格向量。
+
+统一仿真入口在每次编码测试前重新生成 `build/vectors/`。
+仅运行模块级 `unit` 套件时不需要图像数据。也可以单独生成向量：
+
+```sh
+python scripts/generate_test_vectors.py
+```
+
+## 输出文件
+
+每次运行在 `build/<仿真器>/<语言>/<时间戳>/` 下创建独立目录：
+
+```text
+<时间戳>/
+├── report.json             各用例结果、工具版本和 RTL 哈希
+├── tool_version.log
+└── <用例名>/
+    ├── compile.log         编译日志
+    ├── simulation.log      仿真日志
+    ├── frame_0.jpg         第一帧 JPEG
+    ├── frame_1.jpg         多帧测试的第二帧 JPEG
+    ├── sim_output.jpg      最后一帧 JPEG
+    └── result.json         单个用例的检查结果
+```
+
+ModelSim 路径还会生成工作库、transcript 和 VHDL 编译日志。
+720p 测试使用 `sim_output.jpg` 保存输出。
+
+全部用例通过时脚本返回 0；任一用例失败时返回非零值。
+先查看 `report.json` 中失败用例的 `error`，再查看对应日志。
+`build/` 中的文件均可通过重新运行生成。
+
+## 检查内容
+
+编码器测试检查以下内容：
+
+1. 编译和仿真正常结束，测试平台打印 `ALL TESTS PASSED`，没有失败或超时信息。
+2. 输出具有 SOI/EOI 标记，并能通过 Pillow `load()` 完整解码。
+3. 图像尺寸、YCbCr 4:2:2 采样和量化表符合配置。
+4. 解码后的 DC/AC 系数与参考模型比较，最大绝对差不超过 1。
+5. 多帧测试逐帧检查；EXIF 测试额外检查 APP1/TIFF 和分辨率字段。
+6. 重启测试要求存在 DRI/RST 标记，解码像素与同模式、同质量的无重启输出一致。
+
+模块级测试分别检查连续块切换、反压期间的数据完整性和重启边界的尾部比特。
+`tb_rgb_to_ycbcr.sv` 和 `tb/vhdl/tb_rgb_to_ycbcr.vhd` 用于观察颜色转换输出，
+不属于统一入口的自检查套件；RGB 功能通过端到端 RGB 用例检查。
+
+## 数值精度检查
+
+RTL 使用固定点计算，Python 参考编码器使用浮点模型。
+`precision` 套件对高质量配置执行最大系数差为 1 的严格检查：
+
+```sh
+python scripts/run_sim.py --sim modelsim --suite precision
+python scripts/run_sim.py --sim modelsim --language vhdl --suite precision
+```
+
+当前测试图上的已知偏差如下，两种语言的 Full/Lite 模式均受影响：
+
+| 配置 | 最大 DC 差 | 最大 AC 差 | 检查结果 |
+| --- | ---: | ---: | --- |
+| Q100，64×8 | 1 | 3 | 超过容差 |
+| Q95，64×16 | 1 | 2 | 超过容差 |
+
+这些用例会返回失败状态。JPEG 能够解码与系数满足精度要求是两项独立检查；
+需要高质量数值一致性的应用，应使用目标图像执行精度测试。
+
+## cocotb / GHDL
+
+安装 cocotb 依赖后执行：
+
+```sh
+python -m pip install -r requirements-cocotb.txt
+python tb/cocotb/test_runner.py vhdl full 95 2
+python tb/cocotb/test_runner.py vhdl lite 75 2
+python tb/cocotb/test_runner.py verilog full 95 2
+```
+
+参数依次为语言、模式、质量因子、帧数。Verilog 使用 Icarus，VHDL 使用 GHDL。
+参考质量支持 50、75、95、100；输出写入 `build/cocotb/`。
+该入口执行逐帧系数比较，完整 JPEG 解码检查由 `scripts/run_sim.py` 提供。
+
+## 专项检查
+
+检查 Huffman 表、固定质量量化表和质量缩放公式：
+
+```sh
+python scripts/verify_huffman_rom.py
+python scripts/verify_lite_quality.py
+python scripts/verify_quality_scale.py
+```
+
+以下脚本使用 Icarus Verilog，分别检查编码器输出、寄存器和 EXIF：
+
+```sh
+python scripts/verify_rtl_sim.py
+python scripts/verify_rtl_sim.py --lite
+python scripts/verify_axi_regs.py
+python scripts/verify_exif.py
+```
+
+## 常见问题
+
+| 现象 | 检查方式 |
+| --- | --- |
+| 提示仿真工具不在 PATH | 在当前终端执行 `vsim -version` 或 `iverilog -V`，检查工具安装和 PATH |
+| VHDL 编译或加载失败 | 确认 `vcom` 可用，且仿真器支持 VHDL 与 SystemVerilog 混合仿真 |
+| 超时或没有输出 JPEG | 查看 `simulation.log`，检查复位、使能、输入握手和帧行标记 |
+| 系数比较失败 | 查看 `result.json` 中的误差；高质量配置参见数值精度检查 |
+| 修改源码后需要排除旧产物影响 | 使用统一入口重新运行，每次运行使用新的工作目录 |

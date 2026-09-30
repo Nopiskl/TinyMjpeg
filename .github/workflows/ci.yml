@@ -1,0 +1,54 @@
+name: Encoder functional simulation
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verilog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          python -m pip install -r requirements.txt
+      - name: Check software tables and RTL consistency
+        run: |
+          python scripts/verify_huffman_rom.py
+          python scripts/verify_lite_quality.py
+          python scripts/verify_quality_scale.py
+      - name: Run encoder and unit regressions
+        run: python scripts/run_sim.py --sim icarus --suite all
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verilog-results
+          path: build/
+
+  vhdl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghdl
+          python -m pip install -r requirements-cocotb.txt
+      - name: Run VHDL golden comparisons
+        run: |
+          python tb/cocotb/test_runner.py vhdl full 95 2
+          python tb/cocotb/test_runner.py vhdl lite 75 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vhdl-results
+          path: build/

@@ -1,0 +1,13 @@
+====================================================================
+JPEG quality-scale drift guard
+====================================================================
+  PASS: canonical closed form == jpeg_common.scale_quant_table for Q=1..100
+  PASS: quantizer.v  full-mode LUT: 49 case-LUT entries all == 5000//Q (Q=1..49)
+  PASS: quantizer.vhd full-mode LUT: 49 case-LUT entries all == 5000//Q (Q=1..49)
+  PASS: quantizer.v   lite: canonical closed-form scale expression present
+  PASS: jfif_writer.v lite: canonical closed-form scale expression present
+  PASS: quantizer.vhd  lite: canonical closed-form scale expression present
+  PASS: jfif_writer.vhd lite: canonical closed-form scale expression present
+--------------------------------------------------------------------
+OVERALL RESULT: PASS
+====================================================================

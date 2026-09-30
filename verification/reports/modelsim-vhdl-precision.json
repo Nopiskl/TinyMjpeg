@@ -1,0 +1,57 @@
+{
+  "project": "TinyMjpeg",
+  "simulator": "modelsim",
+  "language": "vhdl",
+  "suite": "precision",
+  "started_utc": "2026-09-29T17:39:12.873705+00:00",
+  "cases": [
+    {
+      "case": "full_q100_64x8_normal",
+      "status": "FAIL",
+      "artifacts": "full_q100_64x8_normal",
+      "error": "    Total coeff diffs: 149  max_DC=1  max_AC=3  (tolerance =1)\n",
+      "seconds": 2.718
+    },
+    {
+      "case": "full_q95_64x16_multirow",
+      "status": "FAIL",
+      "artifacts": "full_q95_64x16_multirow",
+      "error": "    Total coeff diffs: 157  max_DC=1  max_AC=2  (tolerance =1)\n",
+      "seconds": 2.703
+    },
+    {
+      "case": "lite_q100_64x8_normal",
+      "status": "FAIL",
+      "artifacts": "lite_q100_64x8_normal",
+      "error": "    Total coeff diffs: 149  max_DC=1  max_AC=3  (tolerance =1)\n",
+      "seconds": 2.797
+    },
+    {
+      "case": "lite_q95_64x16_multirow",
+      "status": "FAIL",
+      "artifacts": "lite_q95_64x16_multirow",
+      "error": "    Total coeff diffs: 157  max_DC=1  max_AC=2  (tolerance =1)\n",
+      "seconds": 2.75
+    }
+  ],
+  "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
+  "rtl_sha256": {
+    "rtl/vhdl/mjpegzero_pkg.vhd": "eed05e07f65e374c45b537e81513dd3639b15acf014839281e414a3c9bee5484",
+    "rtl/vhdl/axi4_lite_regs.vhd": "0baa163a2a925216164d916350ffa4089be8463b8a4b3b4d01ec960df49328d5",
+    "rtl/vhdl/bram_sdp.vhd": "37a9673181e9f52602d5a00832223b336304ab3e6f648af0a824d1d7802c4ceb",
+    "rtl/vhdl/input_buffer.vhd": "dac9cec00ea12a874e4a0fc7f9430d20d1a30b3aa293b52d3514b3318a40b937",
+    "rtl/vhdl/dct_1d.vhd": "bb4fe2e7618b87222d09cd3cbcd526339145c7942f645ca01a318da29ca4a064",
+    "rtl/vhdl/dct_2d.vhd": "76eaba591fcf23640e081c6fed9b217bf9c7a2b43ffbf76af03741274b92b2a2",
+    "rtl/vhdl/quantizer.vhd": "be1eddd676b9663fd41413889cc5aae1dc818f4a181f8f17a404f0ba83571d28",
+    "rtl/vhdl/huffman_encoder.vhd": "66a19859ef54a66dcff8a5c78cc877038e60e7cb4d8af32847f24ac4ccfe35fa",
+    "rtl/vhdl/bitstream_packer.vhd": "3201f68ea1d986158abc694909ed78030de8b8d5686f1aced975bc3783411323",
+    "rtl/vhdl/rgb_to_ycbcr.vhd": "9877dfc4d891f357bf1b477acf2ac76ecbe0558fa95b1dd2ab195b20ca5b4ed0",
+    "rtl/vhdl/zigzag_reorder.vhd": "b905ce7e12c3ef952fe38fba4e0eefc147e4647c90867b760336471584be412f",
+    "rtl/vhdl/jfif_writer.vhd": "60b288b2b8bf12eecbf3eb43424765fb04a506053dc186cfe52100700fe0422f",
+    "rtl/vhdl/mjpegzero_enc_top.vhd": "e3515741a4ba5177a836ac8ba21389c94e90c427931a04dbb21961066ca4480b"
+  },
+  "passed": 0,
+  "failed": 4,
+  "source_report": "build/modelsim/vhdl/20260930_013912_873186/report.json",
+  "artifact_root": "build/modelsim/vhdl/20260930_013912_873186"
+}

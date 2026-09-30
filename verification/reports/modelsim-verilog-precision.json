@@ -1,0 +1,56 @@
+{
+  "project": "TinyMjpeg",
+  "simulator": "modelsim",
+  "language": "verilog",
+  "suite": "precision",
+  "started_utc": "2026-09-29T17:38:28.090371+00:00",
+  "cases": [
+    {
+      "case": "full_q100_64x8_normal",
+      "status": "FAIL",
+      "artifacts": "full_q100_64x8_normal",
+      "error": "    Total coeff diffs: 149  max_DC=1  max_AC=3  (tolerance =1)\n",
+      "seconds": 2.438
+    },
+    {
+      "case": "full_q95_64x16_multirow",
+      "status": "FAIL",
+      "artifacts": "full_q95_64x16_multirow",
+      "error": "    Total coeff diffs: 157  max_DC=1  max_AC=2  (tolerance =1)\n",
+      "seconds": 2.234
+    },
+    {
+      "case": "lite_q100_64x8_normal",
+      "status": "FAIL",
+      "artifacts": "lite_q100_64x8_normal",
+      "error": "    Total coeff diffs: 149  max_DC=1  max_AC=3  (tolerance =1)\n",
+      "seconds": 2.266
+    },
+    {
+      "case": "lite_q95_64x16_multirow",
+      "status": "FAIL",
+      "artifacts": "lite_q95_64x16_multirow",
+      "error": "    Total coeff diffs: 157  max_DC=1  max_AC=2  (tolerance =1)\n",
+      "seconds": 2.25
+    }
+  ],
+  "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
+  "rtl_sha256": {
+    "rtl/verilog/bram_sdp.v": "e2e09c84136c06a0fc0cdd5fb8fd14e1e095a706cba6dfa47a06ad6146a2d3f4",
+    "rtl/verilog/dct_1d.v": "9edc43739c355b223f98ccd2725cc3ac9058292adb8eb1969da036d9d8ff5061",
+    "rtl/verilog/dct_2d.v": "36f79842f7451d05e3b12bd70bdc543d982ddea01adf3a3743559798054aa0f1",
+    "rtl/verilog/input_buffer.v": "000a628f2c8a61c888436614da687d682d751026275ffe83c29be6f35804b50b",
+    "rtl/verilog/quantizer.v": "0fd3049aa9f1040a4068b30aa2e9bdcf931782a20b1b454ae1e2e56f3063ca91",
+    "rtl/verilog/zigzag_reorder.v": "09a248986aafdf79292d2f4dc7cdd70786953a818a1ef843d737049dc6f9a701",
+    "rtl/verilog/huffman_encoder.v": "a13acd9d0bf075be1d853f702e5c60a45c141f1e5370049cf67cca21fb37c807",
+    "rtl/verilog/bitstream_packer.v": "65720490bfd1f3624c71eaaa1a2a9519e56dc43b20977fe6e58a37c95872e725",
+    "rtl/verilog/jfif_writer.v": "c671c37a073b98b0bf04d7fdf330384a663f892bd69966f9e0f0358e25bf2ee4",
+    "rtl/verilog/axi4_lite_regs.v": "8aa530fdc8fc1396ff62dddb7ec4ecc820a48a882f76cea5a0ebdc5c6a4ec6de",
+    "rtl/verilog/rgb_to_ycbcr.v": "cffbacbfb2749e3187f32a7f426f6e169e917ba7767ec276c137a6b9ff87744a",
+    "rtl/verilog/mjpegzero_enc_top.v": "680b10f1678e1ea6b6e51ea1511c8d0a4e971e08a8ca10f81526f9de3e4bd930"
+  },
+  "passed": 0,
+  "failed": 4,
+  "source_report": "build/modelsim/verilog/20260930_013828_089399/report.json",
+  "artifact_root": "build/modelsim/verilog/20260930_013828_089399"
+}
