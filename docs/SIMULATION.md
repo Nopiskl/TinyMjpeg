@@ -116,7 +116,7 @@ python scripts/run_sim.py --sim modelsim --language vhdl --suite precision
 YUYV 参考图从送入 RTL 的 16 位字拆出 Y、Cb、Cr 三个 8 位分量，再进行浮点 DCT。
 若从原始 RGB 直接计算浮点分量，就会把输入取整差异也算入编码误差。
 RGB888 路径单独模拟 RTL 的定点颜色转换和色度采样。两种路径都要求
-量化后 DC 和 AC 系数的最大绝对差不超过 1。
+在默认回归中量化后的 DC 和 AC 系数与浮点模型的最大绝对差都不能超过 1。
 
 ## 连续帧和吞吐量
 
@@ -131,6 +131,11 @@ python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 1
 独立运行时输出位于 `build/sim_stream/`。每帧使用不同的测试图，逐帧检查尺寸、
 量化表、Huffman 表、重启标记顺序、系数和 JPEG 完整解码。
 `--xcheck` 额外使用 Icarus 编译 Verilog 并逐字节比较，需同时安装 Icarus。
+
+流式测试默认同时要求与定点模型逐系数相等。定点模型使用 12 位小数的余弦矩阵，
+在行、列 DCT 后各舍入一次，再用 16 位倒数量化。额外的 RGB Q100 变尺寸用例中，
+两帧各有一个系数与浮点模型相差 2。该用例使用 `--coeff-check fixed`，
+要求与定点模型完全一致，并单独报告浮点差值。默认回归和 `precision` 的浮点容差保持为 1。
 
 吞吐量脚本使用 Verilog 内部信号统计首个块发出到最后一个 EOB 的周期数。
 

@@ -15,8 +15,9 @@ and checks every JPEG independently:
   * headers   : DQT and DHT segments byte-identical to the Python reference
                 encoder at the quality that frame must use
   * scan      : restart-aware entropy decode (RSTn sequence checked mod 8,
-                DC predictors reset per interval), every coefficient within
-                +/-1 of the reference encode of the same frame
+                DC predictors reset per interval), every coefficient equal
+                to the fixed-point model and, by default, within +/-1 of
+                the floating-point reference
   * libjpeg   : Pillow decodes the frame
 
 Optional stress knobs:
@@ -30,6 +31,8 @@ Optional stress knobs:
   --huff-banks N HUFF_BANKS=2/4/8 (default 4, the core default)
   --rgb          RGB_INPUT=1 (24-bit RGB stream through rgb_to_ycbcr)
   --exif         EXIF_ENABLE=1 (every frame must carry the APP1/Exif segment)
+  --coeff-check fixed  require exact fixed-point results, report float error
+                 separately (useful for dense Q100 images)
   --dims WxH,... runtime frame size: frame k is dims[k % len] (written to
                  FRAME_DIM before its first pixel, while the previous frame is
                  still encoding); the encoder is built with IMG = --width x
@@ -72,8 +75,36 @@ SIM_DIR = os.path.join(PROJ_DIR, 'tb')
 BUILD_ROOT = os.path.join(PROJ_DIR, 'build', 'sim_stream')
 from generate_test_vectors import source_image, words_to_planes
 from run_sim import simulate, sources
+from jpeg_common import (DCT_MATRIX, ZIGZAG_ORDER, STD_QUANT_TABLE_LUMA,
+                         STD_QUANT_TABLE_CHROMA, scale_quant_table)
 from jpeg_encoder import encode_jpeg_from_planes  # noqa: E402
 from yuyv_convert import rgb_array_to_yuyv_words, rtl_rgb_to_ycbcr_planes  # noqa: E402
+
+
+def fixed_coefficients(planes, quality):
+    """Independent matrix model of the two rounded DCT passes and quantizer."""
+    y, cb, cr = planes
+    height = y.shape[0]
+
+    # Arrange each MCU in JPEG scan order, Y-left, Y-right, Cb, Cr.
+    def blocks(plane):
+        return plane.reshape(height // 8, 8, -1, 8).transpose(0, 2, 1, 3)
+
+    luma = blocks(y)
+    samples = np.stack((luma[:, 0::2], luma[:, 1::2], blocks(cb), blocks(cr)), axis=2)
+    samples = samples.reshape(-1, 4, 8, 8).astype(np.int64) - 128
+    matrix = np.rint(DCT_MATRIX * 4096).astype(np.int64)
+    rows = (samples @ matrix.T + 2048) >> 12
+    dct = (matrix @ rows + 2048) >> 12
+
+    # Use absolute magnitudes and restore the sign after rounding. The
+    # 16-bit reciprocal of a unit quantization step saturates at 65535.
+    yq = scale_quant_table(STD_QUANT_TABLE_LUMA, quality)
+    cq = scale_quant_table(STD_QUANT_TABLE_CHROMA, quality)
+    steps = np.stack((yq, yq, cq, cq)).astype(np.int64)
+    reciprocal = np.minimum((65536 + steps // 2) // steps, 65535)
+    quantized = np.sign(dct) * ((np.abs(dct) * reciprocal + 32768) >> 16)
+    return quantized.reshape(-1, 64)[:, ZIGZAG_ORDER]
 
 
 def make_frames(img, dims):
@@ -381,6 +412,8 @@ def main():
     ap.add_argument('--huff-banks', type=int, default=4)
     ap.add_argument('--rgb', action='store_true')
     ap.add_argument('--exif', action='store_true')
+    ap.add_argument('--coeff-check', choices=['both', 'fixed'], default='both',
+                    help='require exact fixed-point coefficients and optionally float error <= 1')
     ap.add_argument('--dims', default=None,
                     help='per-frame sizes WxH[,WxH...] (runtime FRAME_DIM)')
     ap.add_argument('--dims-early', action='store_true',
@@ -520,11 +553,21 @@ def main():
             want = (n_mcus - 1) // args.restart
             if got['rst_count'] != want:
                 errs.append(f"{got['rst_count']} RST markers, expected {want}")
-        maxd = 0
-        for (dg, ag), (de, ae) in zip(got['blocks'], exp['blocks']):
-            maxd = max(maxd, abs(dg - de), max(abs(a - b) for a, b in zip(ag, ae)))
-        if maxd > 1:
-            errs.append(f'coefficient max |diff| = {maxd} (> 1)')
+        actual = np.array([[dc] + ac for dc, ac in got['blocks']])
+        floating = np.array([[dc] + ac for dc, ac in exp['blocks']])
+        fixed = fixed_coefficients(pl, q)
+        if actual.shape != fixed.shape or floating.shape != fixed.shape:
+            print(f'  frame {k}: FAIL - unexpected coefficient count')
+            all_ok = False
+            continue
+        mismatches = np.count_nonzero(actual != fixed)
+        if mismatches:
+            block, coeff = np.argwhere(actual != fixed)[0]
+            errs.append(f'{mismatches} fixed-point mismatches, first at block {block} '
+                        f'coefficient {coeff}: got {actual[block, coeff]}, expected {fixed[block, coeff]}')
+        maxd = np.max(np.abs(actual - floating))
+        if args.coeff_check == 'both' and maxd > 1:
+            errs.append(f'floating-point max |diff| = {maxd} (> 1)')
         try:
             im = Image.open(io.BytesIO(rtl))
             im.load()
@@ -534,7 +577,8 @@ def main():
             errs.append(f'libjpeg decode error: {e}')
         status = 'PASS' if not errs else 'FAIL'
         extra = f", {got['rst_count']} RST" if args.restart else ''
-        print(f'  frame {k}: {status}  {fw}x{fh}  Q={q}  {len(rtl)} bytes  max|dcoef|={maxd}{extra}'
+        print(f'  frame {k}: {status}  {fw}x{fh}  Q={q}  {len(rtl)} bytes  '
+              f'fixed_mismatches={mismatches} float_max_diff={maxd}{extra}'
               + ('' if not errs else '  <- ' + '; '.join(errs)))
         all_ok &= not errs
 

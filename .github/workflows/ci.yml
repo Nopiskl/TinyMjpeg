@@ -52,7 +52,7 @@ jobs:
       - name: Compare consecutive VHDL and Verilog JPEGs byte for byte
         run: |
           python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 16 --dims 64x16,32x8,128x8 --frames 4 --restart 2 --quality2 40 --dims-early
-          python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 16 --rgb --quality 100 --dims 64x16,32x8 --frames 4 --gaps --dims-early
+          python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 16 --rgb --quality 100 --dims 64x16,32x8 --frames 4 --gaps --dims-early --coeff-check fixed
       - uses: actions/upload-artifact@v4
         if: always()
         with:
