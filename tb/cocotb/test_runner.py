@@ -28,13 +28,13 @@ PY_DIR = REPO / "scripts"
 
 V_SOURCES = [RTL / f for f in (
     "bram_sdp.v", "dct_1d.v", "dct_2d.v", "input_buffer.v", "quantizer.v",
-    "zigzag_reorder.v", "huffman_encoder.v", "bitstream_packer.v",
+    "huffman_encoder.v", "bitstream_packer.v",
     "jfif_writer.v", "axi4_lite_regs.v", "rgb_to_ycbcr.v", "mjpegzero_enc_top.v",
 )]
 VHDL_SOURCES = [VHDL / f for f in (
     "mjpegzero_pkg.vhd", "axi4_lite_regs.vhd", "bram_sdp.vhd", "input_buffer.vhd",
     "dct_1d.vhd", "dct_2d.vhd", "quantizer.vhd", "huffman_encoder.vhd",
-    "bitstream_packer.vhd", "rgb_to_ycbcr.vhd", "zigzag_reorder.vhd",
+    "bitstream_packer.vhd", "rgb_to_ycbcr.vhd",
     "jfif_writer.vhd", "mjpegzero_enc_top.vhd",
 )]
 
@@ -43,9 +43,7 @@ def reference_for(q):
     return TV_DIR / ("reference_4mcu.jpg" if q == 95 else f"reference_4mcu_q{q}.jpg")
 
 
-def ensure_vectors(ref):
-    if TV_DIR.joinpath("yuyv_input.hex").is_file() and ref.is_file():
-        return
+def generate_vectors():
     print("Generating test vectors ...")
     subprocess.run([sys.executable, str(PY_DIR / "generate_test_vectors.py")], check=True)
 
@@ -83,7 +81,7 @@ def main():
     sim = "icarus" if lang == "verilog" else "ghdl"
 
     ref = reference_for(quality)
-    ensure_vectors(ref)
+    generate_vectors()
 
     # GHDL's work library is cwd-relative and cocotb runs the test in test_dir,
     # so build and test must share one dir; copy the test module in.
@@ -95,6 +93,7 @@ def main():
     os.environ["ENC_PY_DIR"] = str(PY_DIR)
     os.environ["ENC_REF"] = str(ref)
     os.environ["ENC_QUALITY"] = str(quality)
+    os.environ["ENC_LITE_MODE"] = "1" if lite else "0"
     os.environ["ENC_FRAMES"] = str(frames)
     os.environ.setdefault("ENC_EXPECT_MIN_PIPE_DEPTH", "3")
 
@@ -144,7 +143,7 @@ def main():
     num_tests, num_failed = get_results(results_xml)
     print(f"=== RESULT {lang}/{sim} {mode} Q{quality} f{frames}: "
           f"{num_tests - num_failed}/{num_tests} passed ===")
-    return 1 if num_failed else 0
+    return 1 if num_failed or not num_tests else 0
 
 
 if __name__ == "__main__":

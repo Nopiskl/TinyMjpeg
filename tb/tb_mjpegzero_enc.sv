@@ -41,8 +41,9 @@ module tb_mjpegzero_enc;
 
     // Timeouts scale with frame size so ANY resolution gets enough time to
     // finish encoding (a hand-set define no longer decides this). ~50 cyc/pixel
-    // is >10x the measured serial-Huffman throughput (720p encodes in ~2.3M
-    // cycles); the floor covers fixed pipeline latency on tiny smoke frames.
+    // is >10x the measured encode throughput (~65 cyc/block, DCT-limited; 720p
+    // encodes in ~1.9M cycles); the floor covers fixed pipeline latency on
+    // tiny smoke frames.
     // Cycle counts (not ns) keep the values inside 32-bit up to ~4K.
     localparam integer EOI_TIMEOUT_CYCLES =
         (NUM_PIXELS * 50 > 2_000_000) ? (NUM_PIXELS * 50) : 2_000_000;
@@ -237,32 +238,36 @@ module tb_mjpegzero_enc;
     // ========================================================================
     // AXI-Lite write task
     // ========================================================================
+    // Drive on negedge, sample handshakes on posedge (race-free against the
+    // DUT's combinational AWREADY/WREADY).
     task axi_write(input [4:0] addr, input [31:0] data);
+        reg aw_done, w_done, b_done;
         begin
-            @(posedge clk);
+            @(negedge clk);
             s_axi_awaddr = addr;
             s_axi_awvalid = 1;
             s_axi_wdata = data;
             s_axi_wstrb = 4'hF;
             s_axi_wvalid = 1;
             s_axi_bready = 1;
+            aw_done = 0;
+            w_done  = 0;
+            b_done  = 0;
 
-            // Wait for handshake
-            fork
-                begin: aw_wait
-                    wait(s_axi_awready);
-                    @(posedge clk);
-                    s_axi_awvalid = 0;
-                end
-                begin: w_wait
-                    wait(s_axi_wready);
-                    @(posedge clk);
-                    s_axi_wvalid = 0;
-                end
-            join
+            while (!(aw_done && w_done)) begin
+                @(posedge clk);
+                if (s_axi_awvalid && s_axi_awready) aw_done = 1;
+                if (s_axi_wvalid  && s_axi_wready)  w_done  = 1;
+                @(negedge clk);
+                if (aw_done) s_axi_awvalid = 0;
+                if (w_done)  s_axi_wvalid  = 0;
+            end
 
-            wait(s_axi_bvalid);
-            @(posedge clk);
+            while (!b_done) begin
+                @(posedge clk);
+                if (s_axi_bvalid && s_axi_bready) b_done = 1;
+            end
+            @(negedge clk);
             s_axi_bready = 0;
         end
     endtask
@@ -350,12 +355,13 @@ module tb_mjpegzero_enc;
                         dbg_cnt == 800 || dbg_cnt == 900 || dbg_cnt == 1000 ||
                         dbg_cnt == 1200 || dbg_cnt == 1500 || dbg_cnt == 2000 ||
                         dbg_cnt == 3000 || dbg_cnt == 5000 || dbg_cnt == 10000) begin
-                        $display("[%0t] DBG clk=%0d: lines_done=%b ibuf_blk_valid=%b ibuf_blk_ready=%b headers_done=%b",
+                        $display("[%0t] DBG clk=%0d: blk_avail=%b ibuf_blk_valid=%b ibuf_blk_start=%b headers_done=%b fstate=%0d",
                             $time, dbg_cnt,
-                            dut.ibuf_lines_done,
+                            dut.ibuf_blk_avail,
                             dut.ibuf_blk_valid,
-                            dut.ibuf_blk_ready,
-                            dut.jfif_headers_done);
+                            dut.ibuf_blk_start,
+                            dut.jfif_headers_done,
+                            dut.fstate);
                         $display("  jfif_state=%0d frame_start=%b frame_done=%b frame_active=%b mcu_count=%0d",
 `ifdef LITE_MODE
                             dut.u_jfif.g_lite_header.state,
@@ -378,16 +384,15 @@ module tb_mjpegzero_enc;
                             dut.u_input_buffer.rd_active,
                             dut.u_input_buffer.rd_mcu_col,
                             dut.u_input_buffer.rd_comp);
-                        $display("  dct_out_valid=%b dct_out_sof=%b quant_out_valid=%b zz_out_valid=%b zz_out_sob=%b",
+                        $display("  dct_out_valid=%b dct_out_sof=%b quant_out_valid=%b quant_out_sob=%b",
                             dut.dct_out_valid,
                             dut.dct_out_sof,
                             dut.quant_out_valid,
-                            dut.zz_out_valid,
-                            dut.zz_out_sob);
-                        $display("  huff_state=%0d huff_wr_idx=%0d huff_ac_idx=%0d",
-                            dut.u_huffman.state,
+                            dut.quant_out_sob);
+                        $display("  huff_ctl=%0d huff_wr_idx=%0d huff_s2_pos=%0d",
+                            dut.u_huffman.ctl,
                             dut.u_huffman.coeff_wr_idx,
-                            dut.u_huffman.ac_idx);
+                            dut.u_huffman.s2_pos);
                         $display("  dct_row_valid=%b dct_tbuf_done=%b dct_col_valid=%b dct_out_cnt=%0d",
                             dut.u_dct.row_dct_out_valid,
                             dut.u_dct.tbuf_block_done,
@@ -480,12 +485,11 @@ module tb_mjpegzero_enc;
     // ========================================================================
 `ifndef POSTSIM
 `ifndef VHDL_DUT
-    integer dct_dump_cnt, quant_dump_cnt, zz_dump_cnt, huff_dump_cnt;
+    integer dct_dump_cnt, quant_dump_cnt, huff_dump_cnt;
     integer row_dct_cnt, tbuf_rd_cnt, dct_in_cnt;
     initial begin
         dct_dump_cnt = 0;
         quant_dump_cnt = 0;
-        zz_dump_cnt = 0;
         huff_dump_cnt = 0;
         row_dct_cnt = 0;
         tbuf_rd_cnt = 0;
@@ -496,7 +500,7 @@ module tb_mjpegzero_enc;
         // Trace first block's DCT output
         if (dut.dct_out_valid && dct_dump_cnt < 64) begin
             if (dct_dump_cnt == 0)
-                $display("[TRACE] === First block DCT output (raster order) ===");
+                $display("[TRACE] === First block DCT output (column-major) ===");
             $display("[TRACE] DCT[%0d] = %0d (hex=%04h) sof=%b",
                 dct_dump_cnt, $signed(dut.dct_out_data), dut.dct_out_data, dut.dct_out_sof);
             dct_dump_cnt = dct_dump_cnt + 1;
@@ -514,15 +518,6 @@ module tb_mjpegzero_enc;
             $display("[TRACE] QUANT[%0d] = %0d (hex=%04h) sob=%b",
                 quant_dump_cnt, $signed(dut.quant_out_data), dut.quant_out_data, dut.quant_out_sob);
             quant_dump_cnt = quant_dump_cnt + 1;
-        end
-
-        // Trace first block's zigzag output
-        if (dut.zz_out_valid && zz_dump_cnt < 64) begin
-            if (zz_dump_cnt == 0)
-                $display("[TRACE] === First block zigzag output ===");
-            $display("[TRACE] ZZ[%0d] = %0d sob=%b",
-                zz_dump_cnt, $signed(dut.zz_out_data), dut.zz_out_sob);
-            zz_dump_cnt = zz_dump_cnt + 1;
         end
 
         // Trace row DCT output (first block = 64 values)
@@ -579,21 +574,19 @@ module tb_mjpegzero_enc;
     initial huff_blk_num = 0;
 
     always @(posedge clk) begin
-        // Trace Huffman DC value for every block (DC_FETCH -> DC_ENCODE transition)
-        if (dut.u_huffman.state == 4'd1) begin // S_DC_FETCH
+        // Trace Huffman DC value for every block (DC token leaving stage 2)
+        if (dut.u_huffman.s2_valid && dut.u_huffman.s2_kind == 2'd0 && dut.u_huffman.adv) begin
             $display("[HUFF] Block %0d comp=%0d: DC_raw=%0d prev_dc_y=%0d prev_dc_cb=%0d prev_dc_cr=%0d",
                 huff_blk_num, dut.u_huffman.blk_comp_id,
-                $signed(dut.u_huffman.coeff_buf[{dut.u_huffman.coeff_rd_bank, 6'd0}]),
+                $signed(dut.u_huffman.s2_coeff),
                 $signed(dut.u_huffman.prev_dc_y),
                 $signed(dut.u_huffman.prev_dc_cb),
                 $signed(dut.u_huffman.prev_dc_cr));
         end
-        // Trace the DC emit details
-        if (dut.u_huffman.state == 4'd3 && dut.u_huffman.out_valid && dut.huff_bp_ready) begin
-            $display("[HUFF] Block %0d DC_EMIT: dc_diff=%0d cat=%0d huff_len=%0d out_bits=%08h out_len=%0d",
-                huff_blk_num, $signed(dut.u_huffman.cur_coeff),
-                dut.u_huffman.cur_cat, dut.u_huffman.huff_len,
-                dut.u_huffman.out_bits, dut.u_huffman.out_len);
+        // Trace the DC code as the packer takes it
+        if (dut.u_huffman.out_valid && dut.u_huffman.out_sob && dut.huff_bp_ready) begin
+            $display("[HUFF] Block %0d DC_EMIT: out_bits=%08h out_len=%0d",
+                huff_blk_num, dut.u_huffman.out_bits, dut.u_huffman.out_len);
         end
         // Count EOBs to track block progression (only when accepted by packer)
         if (dut.huff_out_eob && dut.huff_out_valid && dut.huff_bp_ready) begin
@@ -640,8 +633,8 @@ module tb_mjpegzero_enc;
 `ifndef POSTSIM
 `ifndef VHDL_DUT
     always @(posedge clk) begin
-        if (dut.zz_out_valid && dut.zz_out_sob) begin
-            $display("[COMP] ZZ sob: huff_comp_id=%0d fifo_rd=%0d fifo_wr=%0d",
+        if (dut.quant_out_valid && dut.quant_out_sob) begin
+            $display("[COMP] quant sob: huff_comp_id=%0d fifo_rd=%0d fifo_wr=%0d",
                 dut.huff_comp_id, dut.comp_fifo_h_rd, dut.comp_fifo_h_wr);
         end
     end

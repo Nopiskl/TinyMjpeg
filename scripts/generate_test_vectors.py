@@ -13,11 +13,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "model"))
 
 import os
-import sys
 import numpy as np
 from PIL import Image
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from jpeg_common import (
     STD_QUANT_TABLE_LUMA, STD_QUANT_TABLE_CHROMA, scale_quant_table,
@@ -25,7 +22,7 @@ from jpeg_common import (
     DC_LUMA_TABLE, DC_CHROMA_TABLE, AC_LUMA_TABLE, AC_CHROMA_TABLE,
     get_bit_category, encode_dc_value,
 )
-from jpeg_encoder import (rgb_to_ycbcr, subsample_422, forward_dct_block,
+from jpeg_encoder import (forward_dct_block,
                           quantize_block, zigzag_scan, encode_jpeg_from_planes)
 from yuyv_convert import rgb_array_to_yuyv_words, write_yuyv_hex, rtl_rgb_to_ycbcr_planes
 
@@ -53,17 +50,33 @@ def write_block_hex(filename, blocks, bits=16):
                 f.write(to_signed_hex(int(val), bits) + '\n')
 
 
-def main():
-    quality = 95
-    out_dir = str(Path(__file__).resolve().parents[1] / 'build' / 'vectors')
-    os.makedirs(out_dir, exist_ok=True)
+def words_to_planes(words, width, height):
+    """Unpack the exact 8-bit YUYV samples fed to the RTL into Y/Cb/Cr planes,
+    so the reference encodes the same rounded input (float planes differ by
+    rounding, which shows through at quantizer step 1)."""
+    a = np.array(words, dtype=np.uint16).reshape(height, width)
+    Y = (a & 0xFF).astype(np.float64)
+    Cb = (a[:, 0::2] >> 8).astype(np.float64)
+    Cr = (a[:, 1::2] >> 8).astype(np.float64)
+    return Y, Cb, Cr
 
+
+def source_image():
     # TinyMjpeg: deterministic, offline fixture; no external image assets.
     # Integer ramps cover all color components and include sharp wrap boundaries.
     row, col = np.indices((720, 1280), dtype=np.int32)
     img_rgb = np.stack(((3 * col + 5 * row) % 256,
                         (7 * col + 2 * row + 37) % 256,
                         (col + 11 * row + 91) % 256), axis=-1).astype(np.uint8)
+    return img_rgb
+
+
+def main():
+    quality = 95
+    out_dir = str(Path(__file__).resolve().parents[1] / 'build' / 'vectors')
+    os.makedirs(out_dir, exist_ok=True)
+
+    img_rgb = source_image()
     Image.fromarray(img_rgb).save(os.path.join(out_dir, 'source.png'))
     height, width = img_rgb.shape[:2]
     print(f"Image: {width}x{height}")
@@ -78,8 +91,9 @@ def main():
     print("Exported quantization tables")
 
     # Color conversion
-    ycbcr = rgb_to_ycbcr(img_rgb)
-    Y, Cb, Cr = subsample_422(ycbcr)
+    # TinyMjpeg uses the same integer input samples for RTL and reference DCT.
+    full_words, fh, fw = rgb_array_to_yuyv_words(img_rgb)
+    Y, Cb, Cr = words_to_planes(full_words, fw, fh)
 
     # Process first few MCUs for test vectors (not entire frame)
     num_test_mcus = 4  # First 4 MCUs for tractable test vector size
@@ -193,10 +207,12 @@ def main():
     print(f"Exported quantization reciprocals (scale=2^{RECIP_SCALE})")
 
     # Export the full encoded JPEG for the test MCUs (golden reference bitstream)
-    from jpeg_encoder import encode_jpeg
     # Use a small test crop (first 4 MCUs = 64x8 pixels) for bitstream comparison
-    crop = img_rgb[0:8, 0:64, :]  # 4 MCUs wide, 1 MCU tall
-    jpeg_data = encode_jpeg(crop, quality=quality, output_path=os.path.join(out_dir, 'reference_4mcu.jpg'))
+    crop_rgb = img_rgb[:8, :64, :]
+    crop_words, _, _ = rgb_array_to_yuyv_words(crop_rgb)
+    crop_planes = words_to_planes(crop_words, 64, 8)
+    jpeg_data = encode_jpeg_from_planes(
+        *crop_planes, quality=quality, output_path=os.path.join(out_dir, 'reference_4mcu.jpg'))
     # Write as hex bytes
     with open(os.path.join(out_dir, 'reference_4mcu_bytes.hex'), 'w') as f:
         for b in jpeg_data:
@@ -204,12 +220,11 @@ def main():
     print(f"Exported reference JPEG for {num_test_mcus} MCUs ({len(jpeg_data)} bytes)")
 
     # Generate reference JPEGs for other quality levels used by verify_rtl_sim.py.
-    # Q=100 (near-lossless: quant tables all 1s) is the corner where the gapless
-    # zigzag double-buffer bug stops being masked — trailing high-freq coeffs no
-    # longer quantize to zero — so it is a deliberate regression guard.
+    # Q=100 keeps high-frequency terms that can be zero at lower qualities.
     for extra_q in [50, 75, 100]:
-        extra_data = encode_jpeg(crop, quality=extra_q,
-                                 output_path=os.path.join(out_dir, f'reference_4mcu_q{extra_q}.jpg'))
+        extra_data = encode_jpeg_from_planes(
+            *crop_planes, quality=extra_q,
+            output_path=os.path.join(out_dir, f'reference_4mcu_q{extra_q}.jpg'))
         print(f"Exported reference JPEG Q={extra_q} ({len(extra_data)} bytes)")
 
     # Export zigzag order lookup for RTL
@@ -219,13 +234,10 @@ def main():
     # ========================================================================
     # Export YUYV scanline data for RTL testbench (shared conversion)
     # ========================================================================
-    crop_rgb = img_rgb[0:8, 0:64, :]
-    crop_words, _, _ = rgb_array_to_yuyv_words(crop_rgb)
     write_yuyv_hex(crop_words, os.path.join(out_dir, 'yuyv_input.hex'))
     print(f"Exported YUYV input data ({len(crop_words)} words) for 64x8 crop")
 
-    # Full 720p YUYV for tb_mjpegzero_enc.sv (Vivado xsim Tier 3 sim)
-    full_words, fh, fw = rgb_array_to_yuyv_words(img_rgb)
+    # Full 720p YUYV for tb_mjpegzero_enc.sv
     write_yuyv_hex(full_words, os.path.join(out_dir, 'yuyv_720p.hex'))
     print(f"Exported 720p YUYV ({len(full_words)} words = {fw}x{fh})")
 
@@ -274,7 +286,7 @@ def main():
     print(f"Exported RGB input data ({n} words) for 64x8 crop (RGB_INPUT=1 path)")
 
     # Golden reference for the RGB_INPUT=1 path: convert the same crop with a
-    # bit-exact model of rtl/rgb_to_ycbcr.v (fixed-point, per-pixel co-sited
+    # bit-exact model of rtl/verilog/rgb_to_ycbcr.v (fixed-point, per-pixel co-sited
     # chroma) and encode with the standard pipeline. This lets verify_rtl_sim
     # run the full coefficient compare on the RGB path instead of a
     # structural-only check.
@@ -294,8 +306,9 @@ def main():
     print(f"Exported 16x8 YUYV ({len(min_words)} words) for minimum-width corner case")
 
     # Reference JPEG for the 16x8 crop
-    min_jpeg = encode_jpeg(min_crop_rgb, quality=quality,
-                           output_path=os.path.join(out_dir, 'reference_1mcu.jpg'))
+    min_jpeg = encode_jpeg_from_planes(
+        *words_to_planes(min_words, 16, 8), quality=quality,
+        output_path=os.path.join(out_dir, 'reference_1mcu.jpg'))
     with open(os.path.join(out_dir, 'reference_1mcu_bytes.hex'), 'w') as f:
         for b in min_jpeg:
             f.write(f"{b:02X}\n")
@@ -305,10 +318,11 @@ def main():
     multirow = img_rgb[:16, :64, :]
     row_words, _, _ = rgb_array_to_yuyv_words(multirow)
     write_yuyv_hex(row_words, os.path.join(out_dir, 'yuyv_64x16.hex'))
-    encode_jpeg(multirow, quality=quality,
-                output_path=os.path.join(out_dir, 'reference_64x16.jpg'))
-    encode_jpeg(multirow, quality=75,
-                output_path=os.path.join(out_dir, 'reference_64x16_q75.jpg'))
+    row_planes = words_to_planes(row_words, 64, 16)
+    encode_jpeg_from_planes(*row_planes, quality=quality,
+                            output_path=os.path.join(out_dir, 'reference_64x16.jpg'))
+    encode_jpeg_from_planes(*row_planes, quality=75,
+                            output_path=os.path.join(out_dir, 'reference_64x16_q75.jpg'))
 
     print(f"\nAll test vectors written to: {out_dir}")
     print(f"Total MCUs: {mcu_count}")

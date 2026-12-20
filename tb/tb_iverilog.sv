@@ -10,10 +10,13 @@
 //   - No VCD dump by default (use +define+DUMP_VCD to enable)
 //   - Exit-code friendly: prints "ALL TESTS PASSED" or "SOME TESTS FAILED"
 //
-// TinyMjpeg usage (from the project root):
-//   python scripts/run_sim.py --sim icarus --suite all
-//   python scripts/run_sim.py --sim modelsim --suite all
-// The runner reads rtl/files_verilog.f and stages test vectors in each run.
+// Usage (iverilog + vvp):
+//   iverilog -g2012 -o sim.vvp \
+//     rtl/bram_sdp.v rtl/dct_1d.v rtl/dct_2d.v \
+//     rtl/input_buffer.v rtl/quantizer.v \
+//     rtl/huffman_encoder.v rtl/bitstream_packer.v rtl/jfif_writer.v \
+//     rtl/axi4_lite_regs.v rtl/mjpegzero_enc_top.v tb/tb_iverilog.sv
+//   vvp sim.vvp
 // ============================================================================
 
 `timescale 1ns / 1ps
@@ -52,6 +55,11 @@ module tb_iverilog;
     localparam TB_TEST_QUALITY = `TEST_QUALITY;
 `else
     localparam TB_TEST_QUALITY = 95;
+`endif
+
+`ifdef VERIFY_AXI_REGS
+    localparam [31:0] TB_EXPECTED_QUALITY = TB_LITE_MODE ? TB_LITE_QUALITY : TB_TEST_QUALITY;
+    localparam [31:0] TB_LITE_QUALITY_WRITE = (TB_LITE_QUALITY == 50) ? 75 : 50;
 `endif
 
 `ifdef EXIF_ENABLE
@@ -98,12 +106,73 @@ module tb_iverilog;
     localparam TB_RANDOM_GAPS = 0;
 `endif
 
+// STREAM: frames are fed back to back (no wait for EOI), each frame reads its
+// own slice of the vector file (NUM_FRAMES * NUM_PIXELS words) and is written
+// to sim_output_f<k>.jpg. Used by scripts/verify_stream.py.
+`ifdef STREAM
+    localparam TB_STREAM = 1;
+`else
+    localparam TB_STREAM = 0;
+`endif
+
+// QUALITY_2: written to the QUALITY register halfway through frame 0's input.
+// Frame 0 must keep its quality (latched per frame); later frames use QUALITY_2.
+`ifdef QUALITY_2
+    localparam TB_QUALITY_2 = `QUALITY_2;
+`else
+    localparam TB_QUALITY_2 = -1;
+`endif
+
+// TOGGLE_ENABLE: clear CTRL.enable for a while mid-frame 0, then set it again.
+// Input must stall (not drop pixels) while disabled.
+`ifdef TOGGLE_ENABLE
+    localparam TB_TOGGLE_ENABLE = 1;
+`else
+    localparam TB_TOGGLE_ENABLE = 0;
+`endif
+
+`ifdef HUFF_BANKS
+    localparam TB_HUFF_BANKS = `HUFF_BANKS;
+`else
+    localparam TB_HUFF_BANKS = 4;
+`endif
+
 // Restart interval (DRI): >0 emits a DRI segment + RST markers every N MCUs.
 // Exercises the packer's restart pad/drain path (tail-bit padding before RSTn).
 `ifdef RESTART_INTERVAL
     localparam TB_RESTART_INTERVAL = `RESTART_INTERVAL;
 `else
     localparam TB_RESTART_INTERVAL = 0;
+`endif
+
+// Runtime frame size. TB_MAX_WIDTH/TB_MAX_HEIGHT set the DUT's MAX_WIDTH/
+// MAX_HEIGHT (default: the IMG size). FRAME_DIMS (STREAM only): DIMS_HEX holds
+// one {height, width} word per frame, written to FRAME_DIM (0x18) before that
+// frame's first pixel, and TB_NUM_VEC is the total pixel count of all frames.
+// FRAME_DIMS also checks CAPS and the FRAME_DIM write sanitizing.
+// DIMS_EARLY (with FRAME_DIMS): write frame k+1's size right after frame k's
+// start-of-frame pixel is accepted instead, so frame k must keep the size it
+// latched at that pixel (with RGB_INPUT the pixel may still be inside the
+// converter, or stalled there, when the write lands).
+`ifdef TB_MAX_WIDTH
+    localparam MAX_WIDTH = `TB_MAX_WIDTH;
+`else
+    localparam MAX_WIDTH = IMG_WIDTH;
+`endif
+`ifdef TB_MAX_HEIGHT
+    localparam MAX_HEIGHT = `TB_MAX_HEIGHT;
+`else
+    localparam MAX_HEIGHT = IMG_HEIGHT;
+`endif
+`ifdef FRAME_DIMS
+    localparam TB_FRAME_DIMS = 1;
+`else
+    localparam TB_FRAME_DIMS = 0;
+`endif
+`ifdef DIMS_EARLY
+    localparam TB_DIMS_EARLY = 1;
+`else
+    localparam TB_DIMS_EARLY = 0;
 `endif
 
     // ========================================================================
@@ -152,6 +221,8 @@ module tb_iverilog;
     mjpegzero_enc_top #(
         .IMG_WIDTH     (IMG_WIDTH),
         .IMG_HEIGHT    (IMG_HEIGHT),
+        .MAX_WIDTH     (MAX_WIDTH),
+        .MAX_HEIGHT    (MAX_HEIGHT),
         .LITE_MODE     (TB_LITE_MODE),
         .LITE_QUALITY  (TB_LITE_QUALITY),
         .EXIF_ENABLE   (TB_EXIF_ENABLE),
@@ -159,8 +230,7 @@ module tb_iverilog;
         .EXIF_Y_RES    (TB_EXIF_Y_RES),
         .EXIF_RES_UNIT (TB_EXIF_RES_UNIT),
         .RGB_INPUT     (TB_RGB_INPUT),
-        // TinyMjpeg: VHDL-1993 uses an explicit width generic.
-        .VID_DATA_W    (TB_VID_DATA_W)
+        .HUFF_BANKS    (TB_HUFF_BANKS)
     ) dut (
         .clk               (clk),
         .rst_n             (rst_n),
@@ -194,9 +264,20 @@ module tb_iverilog;
     // ========================================================================
     // Test vector storage
     // ========================================================================
-    reg [TB_VID_DATA_W-1:0] vid_data [0:NUM_PIXELS-1];
+`ifdef TB_NUM_VEC
+    localparam NUM_VEC = `TB_NUM_VEC;
+`else
+    localparam NUM_VEC = TB_STREAM ? NUM_PIXELS * TB_NUM_FRAMES : NUM_PIXELS;
+`endif
+    // Pixels fed in the whole run (watchdog scaling)
+    localparam TOTAL_PIXELS = TB_STREAM ? NUM_VEC : NUM_PIXELS * TB_NUM_FRAMES;
+    reg [TB_VID_DATA_W-1:0] vid_data [0:NUM_VEC-1];
+    reg [31:0] frame_dims [0:TB_NUM_FRAMES-1];   // FRAME_DIMS: {height, width}
 
     initial begin
+`ifdef FRAME_DIMS
+        $readmemh(`DIMS_HEX, frame_dims);
+`endif
 `ifdef TV_HEX_FILE
         $readmemh(`TV_HEX_FILE, vid_data);
 `else
@@ -210,9 +291,9 @@ module tb_iverilog;
     // ========================================================================
     // Output capture
     // ========================================================================
-    integer output_file;
-    // TinyMjpeg: preserve every frame for the regression checker.
+    // TinyMjpeg saves every non-stream frame in addition to the legacy output.
     integer frame_file;
+    integer output_file;
     integer output_byte_cnt;
     integer frames_completed;
     reg     saw_soi;
@@ -220,8 +301,12 @@ module tb_iverilog;
     reg [7:0] prev_byte;
 
     initial begin
-        output_file      = $fopen("sim_output.jpg", "wb");
-        frame_file       = $fopen("frame_0.jpg", "wb");
+        if (TB_STREAM)
+            output_file  = $fopen("sim_output_f0.jpg", "wb");
+        else
+            output_file  = $fopen("sim_output.jpg", "wb");
+        if (!TB_STREAM)
+            frame_file = $fopen("frame_0.jpg", "wb");
         output_byte_cnt  = 0;
         frames_completed = 0;
         saw_soi          = 0;
@@ -231,8 +316,9 @@ module tb_iverilog;
 
     always @(posedge clk) begin
         if (m_axis_jpg_tvalid) begin
+            if (!TB_STREAM)
+                $fwrite(frame_file, "%c", m_axis_jpg_tdata);
             $fwrite(output_file, "%c", m_axis_jpg_tdata);
-            $fwrite(frame_file, "%c", m_axis_jpg_tdata);
 
             if (output_byte_cnt == 1 && prev_byte == 8'hFF && m_axis_jpg_tdata == 8'hD8)
                 saw_soi = 1;
@@ -244,14 +330,19 @@ module tb_iverilog;
         end
 
         if (m_axis_jpg_tlast && m_axis_jpg_tvalid) begin
+            if (!TB_STREAM)
+                $fclose(frame_file);
             $fclose(output_file);
-            $fclose(frame_file);
             $display("[%0t] Frame %0d complete: %0d bytes", $time, frames_completed, output_byte_cnt);
             frames_completed = frames_completed + 1;
             // Re-open for next frame (resets to the same filename; last frame is what remains)
             if (frames_completed < TB_NUM_FRAMES) begin
-                output_file     = $fopen("sim_output.jpg", "wb");
-                frame_file      = $fopen($sformatf("frame_%0d.jpg", frames_completed), "wb");
+                if (TB_STREAM)
+                    output_file = $fopen($sformatf("sim_output_f%0d.jpg", frames_completed), "wb");
+                else
+                    output_file = $fopen("sim_output.jpg", "wb");
+                if (!TB_STREAM)
+                    frame_file = $fopen($sformatf("frame_%0d.jpg", frames_completed), "wb");
                 output_byte_cnt = 0;
                 saw_soi         = 0;
                 saw_eoi         = 0;
@@ -260,34 +351,79 @@ module tb_iverilog;
         end
     end
 
+`ifdef PERF
+    // ========================================================================
+    // Throughput probe (scripts/measure_throughput.py). Measures the encode
+    // window from the first block the input buffer issues to the Huffman
+    // encoder's last end-of-block, and the Huffman controller state per cycle.
+    // ========================================================================
+    integer perf_cyc, perf_blocks, perf_ring_full, perf_pk_stall, perf_dct_idle;
+    integer perf_state [0:15];
+    integer perf_i;
+    reg     perf_on;
+    initial begin
+        perf_on = 0; perf_cyc = 0; perf_blocks = 0;
+        perf_ring_full = 0; perf_pk_stall = 0; perf_dct_idle = 0;
+        for (perf_i = 0; perf_i < 16; perf_i = perf_i + 1) perf_state[perf_i] = 0;
+    end
+    always @(posedge clk) begin
+        if (!perf_on && dut.ibuf_blk_valid && dut.ibuf_blk_sob && dut.ibuf_blk_ready)
+            perf_on = 1;
+        if (perf_on && perf_blocks < IMG_WIDTH / 4) begin
+            perf_cyc = perf_cyc + 1;
+            perf_state[dut.u_huffman.ctl] = perf_state[dut.u_huffman.ctl] + 1;
+            if (dut.pipeline_depth >= dut.HUFF_BANKS_CAP) perf_ring_full = perf_ring_full + 1;
+            if (dut.u_huffman.out_valid && !dut.u_bitpacker.bp_ready)
+                perf_pk_stall = perf_pk_stall + 1;
+            if (!(dut.ibuf_blk_valid && dut.ibuf_blk_ready)) perf_dct_idle = perf_dct_idle + 1;
+            if (dut.huff_out_eob && dut.huff_out_valid && dut.huff_bp_ready) begin
+                perf_blocks = perf_blocks + 1;
+                if (perf_blocks == IMG_WIDTH / 4) begin
+                    $display("PERF blocks=%0d cycles=%0d ring_full=%0d packer_stall=%0d ibuf_idle=%0d",
+                             perf_blocks, perf_cyc, perf_ring_full, perf_pk_stall, perf_dct_idle);
+                    $write("PERF states");
+                    for (perf_i = 0; perf_i < 4; perf_i = perf_i + 1)
+                        $write(" %0d", perf_state[perf_i]);
+                    $write("\n");
+                end
+            end
+        end
+    end
+`endif
+
     // ========================================================================
     // AXI-Lite write task
     // ========================================================================
+    // Drive on negedge, sample handshakes on posedge (race-free against the
+    // DUT's combinational AWREADY/WREADY).
     task axi_write(input [4:0] addr, input [31:0] data);
+        reg aw_done, w_done, b_done;
         begin
-            @(posedge clk);
+            @(negedge clk);
             s_axi_awaddr  = addr;
             s_axi_awvalid = 1;
             s_axi_wdata   = data;
             s_axi_wstrb   = 4'hF;
             s_axi_wvalid  = 1;
             s_axi_bready  = 1;
+            aw_done = 0;
+            w_done  = 0;
+            b_done  = 0;
 
-            fork
-                begin: aw_wait
-                    wait(s_axi_awready);
-                    @(posedge clk);
-                    s_axi_awvalid = 0;
-                end
-                begin: w_wait
-                    wait(s_axi_wready);
-                    @(posedge clk);
-                    s_axi_wvalid = 0;
-                end
-            join
+            while (!(aw_done && w_done)) begin
+                @(posedge clk);
+                if (s_axi_awvalid && s_axi_awready) aw_done = 1;
+                if (s_axi_wvalid  && s_axi_wready)  w_done  = 1;
+                @(negedge clk);
+                if (aw_done) s_axi_awvalid = 0;
+                if (w_done)  s_axi_wvalid  = 0;
+            end
 
-            wait(s_axi_bvalid);
-            @(posedge clk);
+            while (!b_done) begin
+                @(posedge clk);
+                if (s_axi_bvalid && s_axi_bready) b_done = 1;
+            end
+            @(negedge clk);
             s_axi_bready = 0;
         end
     endtask
@@ -295,24 +431,33 @@ module tb_iverilog;
     // ========================================================================
     // AXI-Lite read task
     // ========================================================================
-    // Set signals at negedge to guarantee setup before the next posedge.
-    // The reg file responds with rvalid+rdata in 1 clock cycle, so:
-    //   negedge C  : set araddr/arvalid/rready
-    //   posedge C+1: DUT samples arvalid=1, rvalid=0 → rvalid<=1, rdata<=reg
-    //   posedge C+2: DUT samples rvalid=1, rready=1 → rvalid<=0; rdata stable
-    //   after C+2  : capture s_axi_rdata, deassert
+    // Drive on negedge, sample handshakes on posedge: AR handshake, then
+    // capture RDATA on the R handshake.
     task axi_read(input [4:0] addr, output reg [31:0] data);
+        reg ar_done, r_done;
         begin
             @(negedge clk);
             s_axi_araddr  = addr;
             s_axi_arvalid = 1;
             s_axi_rready  = 1;
+            ar_done = 0;
+            r_done  = 0;
 
-            @(posedge clk);   // C+1: DUT captures address, sets rvalid+rdata
-            @(posedge clk);   // C+2: DUT clears rvalid; rdata is stable
-            data = s_axi_rdata;
-            s_axi_arvalid = 0;
-            s_axi_rready  = 0;
+            while (!ar_done) begin
+                @(posedge clk);
+                if (s_axi_arvalid && s_axi_arready) ar_done = 1;
+                @(negedge clk);
+                if (ar_done) s_axi_arvalid = 0;
+            end
+            while (!r_done) begin
+                @(posedge clk);
+                if (s_axi_rvalid && s_axi_rready) begin
+                    r_done = 1;
+                    data   = s_axi_rdata;
+                end
+            end
+            @(negedge clk);
+            s_axi_rready = 0;
         end
     endtask
 
@@ -331,9 +476,91 @@ module tb_iverilog;
     // Stimulus and validation
     // ========================================================================
     integer x, y, pixel_idx, frame_num;
+    integer fw, fh;          // this frame's width/height
+    reg     mid_f0;          // pulses halfway through frame 0's input
+    reg     axi_busy;        // serializes the side-channel AXI writes
     integer pass_cnt, fail_cnt;
     integer gap_cycles;
     reg [31:0] reg_val;
+
+    task check_reg(input [4:0] addr, input [31:0] expected, input [8*24-1:0] what);
+        begin
+            axi_read(addr, reg_val);
+            if (reg_val == expected) begin
+                $display("PASS: %0s = 0x%08h", what, reg_val);
+                pass_cnt = pass_cnt + 1;
+            end else begin
+                $display("FAIL: %0s = 0x%08h, expected 0x%08h", what, reg_val, expected);
+                fail_cnt = fail_cnt + 1;
+            end
+        end
+    endtask
+
+`ifdef VERIFY_AXI_REGS
+    // TinyMjpeg checks each write-channel order, byte enables and stalled
+    // responses independently of the normal driver. The watchdog bounds waits.
+    task split_write(input integer data_first, input [31:0] data, input [3:0] strb);
+        begin
+            @(negedge clk);
+            s_axi_awaddr  = 5'h10;
+            s_axi_wdata   = data;
+            s_axi_wstrb   = strb;
+            s_axi_bready  = 0;
+            s_axi_awvalid = !data_first;
+            s_axi_wvalid  = data_first;
+            @(posedge clk);
+            while (!(data_first ? s_axi_wready : s_axi_awready)) @(posedge clk);
+            @(negedge clk);
+            s_axi_awvalid = 0;
+            s_axi_wvalid  = 0;
+            repeat (6) begin
+                @(posedge clk);
+                if (s_axi_bvalid !== 1'b0) $fatal(1, "FAIL: premature B response");
+            end
+            @(negedge clk);
+            s_axi_awvalid = data_first;
+            s_axi_wvalid  = !data_first;
+            @(posedge clk);
+            while (!(data_first ? s_axi_awready : s_axi_wready)) @(posedge clk);
+            @(negedge clk);
+            s_axi_awvalid = 0;
+            s_axi_wvalid  = 0;
+            wait (s_axi_bvalid);
+            repeat (4) begin
+                @(posedge clk);
+                if ({s_axi_bvalid, s_axi_bresp} !== 3'b100)
+                    $fatal(1, "FAIL: B response changed while stalled");
+            end
+            @(negedge clk);
+            s_axi_bready = 1;
+            @(negedge clk);
+            s_axi_bready = 0;
+        end
+    endtask
+
+    task stalled_read(input [31:0] expected);
+        begin
+            @(negedge clk);
+            s_axi_araddr = 5'h10;
+            s_axi_arvalid = 1;
+            s_axi_rready = 0;
+            @(posedge clk);
+            while (!s_axi_arready) @(posedge clk);
+            @(negedge clk);
+            s_axi_arvalid = 0;
+            wait (s_axi_rvalid);
+            repeat (4) begin
+                @(posedge clk);
+                if ({s_axi_rvalid, s_axi_rresp, s_axi_rdata} !== {3'b100, expected})
+                    $fatal(1, "FAIL: invalid or unstable stalled R response");
+            end
+            @(negedge clk);
+            s_axi_rready = 1;
+            @(negedge clk);
+            s_axi_rready = 0;
+        end
+    endtask
+`endif
 
     initial begin
         $display("====================================");
@@ -358,6 +585,8 @@ module tb_iverilog;
         s_axi_rready      = 0;
         pass_cnt          = 0;
         fail_cnt          = 0;
+        mid_f0            = 0;
+        axi_busy          = 0;
 
         repeat(10) @(posedge clk);
         rst_n = 1;
@@ -367,15 +596,45 @@ module tb_iverilog;
         axi_write(5'h0C, TB_TEST_QUALITY);  // Quality (full mode only; ignored in LITE_MODE)
         axi_write(5'h10, TB_RESTART_INTERVAL); // Restart interval (DRI); 0 = off
 
+        if (TB_FRAME_DIMS) begin
+            // CAPS, FRAME_DIM reset value, and write sanitizing (whole MCUs,
+            // 1 MCU minimum, capacity maximum)
+            check_reg(5'h1C, {MAX_HEIGHT[15:0], MAX_WIDTH[15:0]}, "CAPS");
+            check_reg(5'h18, {IMG_HEIGHT[15:0], IMG_WIDTH[15:0]}, "FRAME_DIM reset");
+            axi_write(5'h18, 32'h0000_0000);
+            check_reg(5'h18, {16'd8, 16'd16}, "FRAME_DIM <- 0x0");
+            axi_write(5'h18, 32'hFFFF_FFFF);
+            check_reg(5'h18, {MAX_HEIGHT[15:0], MAX_WIDTH[15:0]}, "FRAME_DIM <- all ones");
+            axi_write(5'h18, {16'd21, 16'd37});
+            check_reg(5'h18, {(MAX_HEIGHT < 16 ? MAX_HEIGHT[15:0] : 16'd16),
+                              (MAX_WIDTH  < 32 ? MAX_WIDTH[15:0]  : 16'd32)},
+                      "FRAME_DIM <- 21/37");
+        end
+
         repeat(600) @(posedge clk); // Wait for Q-table update
 
         // Feed TB_NUM_FRAMES frames; wait for each JPEG output before next
+        // (STREAM: back to back, no wait)
         for (frame_num = 0; frame_num < TB_NUM_FRAMES; frame_num = frame_num + 1) begin
-            $display("[%0t] Feeding frame %0d/%0d (%0d pixels)...",
-                     $time, frame_num, TB_NUM_FRAMES - 1, NUM_PIXELS);
-            pixel_idx = 0;
-            for (y = 0; y < IMG_HEIGHT; y = y + 1) begin
-                for (x = 0; x < IMG_WIDTH; x = x + 1) begin
+            fw = IMG_WIDTH;
+            fh = IMG_HEIGHT;
+            if (TB_FRAME_DIMS) begin
+                // Takes effect at this frame's start-of-frame word, while the
+                // previous frame is still being encoded
+                fw = frame_dims[frame_num][15:0];
+                fh = frame_dims[frame_num][31:16];
+                if (!TB_DIMS_EARLY || frame_num == 0) begin
+                    wait(!axi_busy);
+                    axi_write(5'h18, frame_dims[frame_num]);
+                end
+            end
+            $display("[%0t] Feeding frame %0d/%0d (%0dx%0d, %0d pixels)...",
+                     $time, frame_num, TB_NUM_FRAMES - 1, fw, fh, fw * fh);
+            // STREAM: each frame reads the next slice of the vector file
+            if (!TB_STREAM || frame_num == 0)
+                pixel_idx = 0;
+            for (y = 0; y < fh; y = y + 1) begin
+                for (x = 0; x < fw; x = x + 1) begin
                     // Random backpressure gap: ~10% of pixels get 1-3 idle cycles
                     if (TB_RANDOM_GAPS) begin
                         lfsr_step;
@@ -387,12 +646,23 @@ module tb_iverilog;
                             repeat(gap_cycles) @(negedge clk);
                         end
                     end
+                    if (TB_FRAME_DIMS && TB_DIMS_EARLY && y == 0 && x == 1 &&
+                        frame_num < TB_NUM_FRAMES - 1) begin
+                        // next frame's size, right after this frame's SOF
+                        // pixel (accepted at the last posedge: drop valid first)
+                        @(negedge clk);
+                        s_axis_vid_tvalid = 0;
+                        wait(!axi_busy);
+                        axi_write(5'h18, frame_dims[frame_num + 1]);
+                    end
                     @(negedge clk);
                     s_axis_vid_tvalid = 1;
                     s_axis_vid_tuser  = (x == 0 && y == 0) ? 1 : 0;
-                    s_axis_vid_tlast  = (x == IMG_WIDTH - 1) ? 1 : 0;
+                    s_axis_vid_tlast  = (x == fw - 1) ? 1 : 0;
                     s_axis_vid_tdata  = vid_data[pixel_idx];
                     pixel_idx = pixel_idx + 1;
+                    if (frame_num == 0 && y == fh / 2 && x == 0)
+                        mid_f0 = 1;
                     while (!s_axis_vid_tready) @(negedge clk);
                 end
             end
@@ -404,13 +674,16 @@ module tb_iverilog;
             s_axis_vid_tuser  = 0;
 
             // Wait for this frame's JPEG output before sending next frame
-            if (frame_num < TB_NUM_FRAMES - 1) begin
+            if (frame_num < TB_NUM_FRAMES - 1 && !TB_STREAM) begin
                 wait(frames_completed == frame_num + 1);
                 repeat(20) @(posedge clk);
             end
         end
 
-        repeat(200000) @(posedge clk); // Wait for last frame pipeline to flush
+        // Wait for every frame's EOI, then let the pipeline settle
+        wait(frames_completed == TB_NUM_FRAMES);
+        repeat(2000) @(posedge clk);
+        wait(!axi_busy);
 
         // ====================================================================
         // Validation
@@ -437,7 +710,7 @@ module tb_iverilog;
             fail_cnt = fail_cnt + 1;
         end
 
-        if (output_byte_cnt > 100 && output_byte_cnt < 10000) begin
+        if (output_byte_cnt > 100 && output_byte_cnt < MAX_WIDTH * MAX_HEIGHT * 3 + 4096) begin
             $display("PASS: Output size %0d bytes is reasonable", output_byte_cnt);
             pass_cnt = pass_cnt + 1;
         end else begin
@@ -462,17 +735,15 @@ module tb_iverilog;
         $display("AXI REGISTER CHECKS");
         $display("====================================");
 
-        // QUALITY register readback
+        // A write of a different value must leave Lite quality unchanged.
+        if (TB_LITE_MODE == 1)
+            axi_write(5'h0C, TB_LITE_QUALITY_WRITE);
         axi_read(5'h0C, reg_val);
-        if (TB_LITE_MODE == 0 && reg_val[6:0] == TB_TEST_QUALITY[6:0]) begin
-            $display("PASS: QUALITY reg = %0d", reg_val[6:0]);
-            pass_cnt = pass_cnt + 1;
-        end else if (TB_LITE_MODE == 1 && reg_val[6:0] == 7'd95) begin
-            $display("PASS: QUALITY reg = 95 (LITE_MODE; write ignored as expected)");
+        if (reg_val == TB_EXPECTED_QUALITY) begin
+            $display("PASS: QUALITY reg = %0d", reg_val);
             pass_cnt = pass_cnt + 1;
         end else begin
-            $display("FAIL: QUALITY reg = %0d (expected %0d)", reg_val[6:0],
-                     TB_LITE_MODE ? 7'd95 : TB_TEST_QUALITY[6:0]);
+            $display("FAIL: QUALITY reg = %0d (expected %0d)", reg_val, TB_EXPECTED_QUALITY);
             fail_cnt = fail_cnt + 1;
         end
 
@@ -486,13 +757,13 @@ module tb_iverilog;
             fail_cnt = fail_cnt + 1;
         end
 
-        // FRAME_SIZE register — running scan-data byte count (resets only on hard reset)
+        // FRAME_SIZE register — total JPEG bytes (SOI..EOI) of the last frame
         axi_read(5'h14, reg_val);
-        if (reg_val > 100) begin
-            $display("PASS: FRAME_SIZE (scan bytes total) = %0d", reg_val);
+        if (reg_val == output_byte_cnt) begin
+            $display("PASS: FRAME_SIZE = %0d (last frame's JPEG size)", reg_val);
             pass_cnt = pass_cnt + 1;
         end else begin
-            $display("FAIL: FRAME_SIZE = %0d (expected >100)", reg_val);
+            $display("FAIL: FRAME_SIZE = %0d (expected %0d)", reg_val, output_byte_cnt);
             fail_cnt = fail_cnt + 1;
         end
 
@@ -527,6 +798,12 @@ module tb_iverilog;
             $display("FAIL: RESTART reg = %0h, expected 7", reg_val[15:0]);
             fail_cnt = fail_cnt + 1;
         end
+        split_write(0, 32'hFFFF_12FF, 4'b0010);
+        stalled_read(32'h0000_1207);
+        split_write(1, 32'hFFFF_FF34, 4'b0001);
+        stalled_read(32'h0000_1234);
+        split_write(0, 32'hFFFF_FFFF, 4'b0000);
+        check_reg(5'h10, 32'h0000_1234, "Split writes and WSTRB");
         axi_write(5'h10, 32'h0);  // restore
 `endif
 
@@ -547,10 +824,31 @@ module tb_iverilog;
     end
 
     // ========================================================================
+    // Mid-frame register activity (QUALITY_2 / TOGGLE_ENABLE)
+    // ========================================================================
+    initial begin
+        if (TB_QUALITY_2 >= 0 || TB_TOGGLE_ENABLE) begin
+            wait(mid_f0);
+            axi_busy = 1;
+            if (TB_QUALITY_2 >= 0) begin
+                $display("[%0t] Mid-frame 0: QUALITY <= %0d", $time, TB_QUALITY_2);
+                axi_write(5'h0C, TB_QUALITY_2);
+            end
+            if (TB_TOGGLE_ENABLE) begin
+                $display("[%0t] Mid-frame 0: ENABLE <= 0 for 3000 cycles", $time);
+                axi_write(5'h00, 32'h0);
+                repeat(3000) @(posedge clk);
+                axi_write(5'h00, 32'h1);
+            end
+            axi_busy = 0;
+        end
+    end
+
+    // ========================================================================
     // Watchdog
     // ========================================================================
     initial begin
-        #50_000_000;
+        #(50_000_000 + 200 * TOTAL_PIXELS);
         $display("WATCHDOG TIMEOUT");
         $display("Output bytes so far: %0d", output_byte_cnt);
         $finish;
@@ -560,9 +858,6 @@ module tb_iverilog;
     // AXI4-Lite protocol assertions
     // ========================================================================
     // Lightweight checks for the DUT's AXI4-Lite slave.
-    // The DUT uses registered ready/valid outputs (1-cycle accept latency),
-    // so assertions track the valid→ready→response sequence rather than
-    // checking combinational same-cycle relationships.
 
     // R channel: rvalid must follow an arvalid assertion within a few cycles
     reg [2:0] ar_seen_cnt;  // counts cycles since arvalid was seen
@@ -588,14 +883,22 @@ module tb_iverilog;
 
     // B channel: bvalid must follow an AW+W handshake within a few cycles
     reg [2:0] aw_seen_cnt;
-    initial aw_seen_cnt = 0;
+    reg seen_aw, seen_w;
+    wire accept_aw = s_axi_awvalid && s_axi_awready;
+    wire accept_w  = s_axi_wvalid && s_axi_wready;
     always @(posedge clk) begin
         if (!rst_n) begin
             aw_seen_cnt <= 0;
+            seen_aw <= 0;
+            seen_w <= 0;
         end else begin
-            if (s_axi_awvalid && s_axi_awready)
-                aw_seen_cnt <= 3'd4;  // expect bvalid within 4 cycles
-            else if (aw_seen_cnt > 0 && s_axi_bvalid)
+            if (accept_aw) seen_aw <= 1;
+            if (accept_w) seen_w <= 1;
+            if ((seen_aw || accept_aw) && (seen_w || accept_w)) begin
+                seen_aw <= 0;
+                seen_w <= 0;
+                aw_seen_cnt <= 3'd4;
+            end else if (aw_seen_cnt > 0 && s_axi_bvalid)
                 aw_seen_cnt <= 0;
             else if (aw_seen_cnt > 0)
                 aw_seen_cnt <= aw_seen_cnt - 1;
@@ -603,7 +906,7 @@ module tb_iverilog;
     end
     always @(posedge clk) begin
         if (rst_n && aw_seen_cnt == 1 && !s_axi_bvalid) begin
-            $display("ASSERT FAIL: s_axi_bvalid not seen within 4 cycles of AW handshake @ %0t", $time);
+            $display("ASSERT FAIL: s_axi_bvalid not seen within 4 cycles of AW and W handshakes @ %0t", $time);
         end
     end
 

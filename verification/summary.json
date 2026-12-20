@@ -1,69 +1,77 @@
 {
   "project": "TinyMjpeg",
-  "date": "2026-09-30",
+  "date": "2026-12-21",
   "executed_simulator": "ModelSim",
   "runs": {
     "verilog_all": {
-      "passed": 23,
+      "passed": 30,
       "failed": 0,
       "report": "reports/modelsim-verilog-all.json",
       "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
     },
+    "verilog_720p": {
+      "passed": 2,
+      "failed": 0,
+      "report": "reports/modelsim-verilog-720p.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
     "verilog_precision": {
-      "passed": 0,
-      "failed": 4,
+      "passed": 4,
+      "failed": 0,
       "report": "reports/modelsim-verilog-precision.json",
       "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
     },
     "vhdl_all": {
-      "passed": 23,
+      "passed": 30,
       "failed": 0,
       "report": "reports/modelsim-vhdl-all.json",
       "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
     },
+    "vhdl_720p": {
+      "passed": 2,
+      "failed": 0,
+      "report": "reports/modelsim-vhdl-720p.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
     "vhdl_precision": {
-      "passed": 0,
-      "failed": 4,
+      "passed": 4,
+      "failed": 0,
       "report": "reports/modelsim-vhdl-precision.json",
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
+    "portable_smoke": {
+      "passed": 6,
+      "failed": 0,
+      "report": "reports/portability-smoke.json",
       "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
     }
   },
-  "unexecuted": [
-    "Icarus Verilog backend",
-    "GHDL/cocotb backend",
-    "GitHub Actions remote workflow",
-    "720p suite",
-    "synthesis/timing/hardware"
-  ],
-  "portability": {
-    "passed": 6,
-    "failed": 0,
-    "space_in_path": true,
-    "source_only_copy": true,
-    "report": "reports/portability-smoke.json"
+  "cross_language_byte_identical_frames": {
+    "all": 35,
+    "720p": 2,
+    "precision": 4
   },
   "jpeg_checker_negative_test": {
     "test": "reject_invalid_huffman_table",
     "status": "PASS",
     "rejected_with": "OSError",
-    "message": "broken data stream when reading image file",
-    "cross_language_byte_identical_frames": 22
+    "message": "broken data stream when reading image file"
   },
   "software_checks": [
     {
       "script": "verify_huffman_rom.py",
-      "exit_code": 0,
-      "status": "PASS"
+      "status": "PASS",
+      "report": "reports/verify_huffman_rom.txt"
     },
     {
       "script": "verify_lite_quality.py",
-      "exit_code": 0,
-      "status": "PASS"
+      "status": "PASS",
+      "report": "reports/verify_lite_quality.txt"
     },
     {
       "script": "verify_quality_scale.py",
-      "exit_code": 0,
-      "status": "PASS"
+      "status": "PASS",
+      "report": "reports/verify_quality_scale.txt"
     }
   ]
 }

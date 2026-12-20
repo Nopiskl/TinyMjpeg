@@ -25,6 +25,8 @@ jobs:
           python scripts/verify_quality_scale.py
       - name: Run encoder and unit regressions
         run: python scripts/run_sim.py --sim icarus --suite all
+      - name: Check encoder throughput on the Q100 strip
+        run: python scripts/measure_throughput.py --quality 100 --rows 0 --min-fps 75
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -41,12 +43,16 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ghdl
+          sudo apt-get install -y ghdl iverilog
           python -m pip install -r requirements-cocotb.txt
       - name: Run VHDL golden comparisons
         run: |
           python tb/cocotb/test_runner.py vhdl full 95 2
           python tb/cocotb/test_runner.py vhdl lite 75 2
+      - name: Compare consecutive VHDL and Verilog JPEGs byte for byte
+        run: |
+          python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 16 --dims 64x16,32x8,128x8 --frames 4 --restart 2 --quality2 40 --dims-early
+          python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 16 --rgb --quality 100 --dims 64x16,32x8 --frames 4 --gaps --dims-early
       - uses: actions/upload-artifact@v4
         if: always()
         with:

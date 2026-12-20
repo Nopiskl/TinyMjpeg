@@ -35,13 +35,15 @@ python scripts/run_sim.py --sim icarus --suite all
 | --- | --- | ---: |
 | `smoke` | Full/Lite × Q50/Q75/Q95，64×8 | 6 |
 | `regression` | smoke，以及 RGB、输入间隙、16×8、两帧、跨 MCU 行、EXIF、重启 | 20 |
-| `unit` | Zigzag 连续块、打包器反压、打包器重启 | 3 |
-| `all` | regression + unit | 23 |
+| `unit` | 打包器反压和重启边界 | 2 |
+| `stream` | 连续变尺寸、帧中控制、Lite Q100 双缓冲、4096 像素宽度 | 4 |
 | `precision` | Full/Lite 的 Q100 小帧和 Q95 跨 MCU 行精度检查 | 4 |
+| `all` | regression + precision + unit + stream | 30 |
 | `720p` | Full/Lite Q95，1280×720 | 2 |
 
 `regression` 中的跨 MCU 行用例为 Q75、64×16，其余边界用例采用 Q95。
-`all` 不包含 `precision` 和 `720p`。运行大帧测试：
+Q75 的 64×8 常规用例同时检查 AXI4-Lite，包括地址和数据分拍到达、
+延迟接受读写响应、按字节写和状态清除。完整 720p 测试需要单独运行。
 
 ```sh
 python scripts/run_sim.py --sim modelsim --suite 720p
@@ -78,7 +80,8 @@ python scripts/generate_test_vectors.py
 ```
 
 ModelSim 路径还会生成工作库、transcript 和 VHDL 编译日志。
-720p 测试使用 `sim_output.jpg` 保存输出。
+720p 测试使用 `sim_output.jpg` 保存输出。连续帧用例的检查记录在 `stream.log`，
+逐帧结果位于 `run/sim_output_f<序号>.jpg`。
 
 全部用例通过时脚本返回 0；任一用例失败时返回非零值。
 先查看 `report.json` 中失败用例的 `error`，再查看对应日志。
@@ -95,7 +98,8 @@ ModelSim 路径还会生成工作库、transcript 和 VHDL 编译日志。
 5. 多帧测试逐帧检查；EXIF 测试额外检查 APP1/TIFF 和分辨率字段。
 6. 重启测试要求存在 DRI/RST 标记，解码像素与同模式、同质量的无重启输出一致。
 
-模块级测试分别检查连续块切换、反压期间的数据完整性和重启边界的尾部比特。
+模块级测试检查打包器反压期间的数据完整性和重启边界的尾部比特。
+这部分反压发生在编码器内部，顶层 JPEG 端口仍要求接收端始终可用。
 `tb_rgb_to_ycbcr.sv` 和 `tb/vhdl/tb_rgb_to_ycbcr.vhd` 用于观察颜色转换输出，
 不属于统一入口的自检查套件；RGB 功能通过端到端 RGB 用例检查。
 
@@ -109,15 +113,34 @@ python scripts/run_sim.py --sim modelsim --suite precision
 python scripts/run_sim.py --sim modelsim --language vhdl --suite precision
 ```
 
-当前测试图上的已知偏差如下，两种语言的 Full/Lite 模式均受影响：
+YUYV 参考图从送入 RTL 的 16 位字拆出 Y、Cb、Cr 三个 8 位分量，再进行浮点 DCT。
+若从原始 RGB 直接计算浮点分量，就会把输入取整差异也算入编码误差。
+RGB888 路径单独模拟 RTL 的定点颜色转换和色度采样。两种路径都要求
+量化后 DC 和 AC 系数的最大绝对差不超过 1。
 
-| 配置 | 最大 DC 差 | 最大 AC 差 | 检查结果 |
-| --- | ---: | ---: | --- |
-| Q100，64×8 | 1 | 3 | 超过容差 |
-| Q95，64×16 | 1 | 2 | 超过容差 |
+## 连续帧和吞吐量
 
-这些用例会返回失败状态。JPEG 能够解码与系数满足精度要求是两项独立检查；
-需要高质量数值一致性的应用，应使用目标图像执行精度测试。
+以下命令分别验证提前写入下一帧尺寸、帧中修改质量并暂停输入，以及两种语言的输出一致性。
+
+```sh
+python scripts/verify_stream.py --sim modelsim-verilog --dims 128x24,64x8,256x16 --dims-early --rgb --exif
+python scripts/verify_stream.py --sim modelsim-vhdl --quality2 50 --toggle-enable --restart 2 --gaps
+python scripts/verify_stream.py --sim cocotb-vhdl --xcheck --width 64 --height 16 --restart 3 --gaps
+```
+
+独立运行时输出位于 `build/sim_stream/`。每帧使用不同的测试图，逐帧检查尺寸、
+量化表、Huffman 表、重启标记顺序、系数和 JPEG 完整解码。
+`--xcheck` 额外使用 Icarus 编译 Verilog 并逐字节比较，需同时安装 Icarus。
+
+吞吐量脚本使用 Verilog 内部信号统计首个块发出到最后一个 EOB 的周期数。
+
+```sh
+python scripts/measure_throughput.py --sim modelsim --quality 75 95 100 --rows 0 360
+python scripts/measure_throughput.py --sim icarus --quality 100 --rows 0 --min-fps 75
+```
+
+每次取 1280×8 的图像条带。脚本以 150 MHz、每帧 28,800 个块推算 720p 帧率，
+不计帧首填充、帧尾排空和下游等待。实际帧率还取决于目标器件时序和图像内容。
 
 ## cocotb / GHDL
 

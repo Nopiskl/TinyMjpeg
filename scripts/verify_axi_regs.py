@@ -18,7 +18,7 @@ runs the simulation, and validates register read/write behaviour:
 
 Tests run for:
   Full mode (LITE_MODE=0):  QUALITY written = 75; expected readback = 75
-  Lite mode (LITE_MODE=1):  QUALITY write ignored; expected readback = 95
+  Lite mode (LITE_MODE=1):  a different QUALITY write is ignored; readback is LITE_QUALITY
 
 Usage:
     python scripts/verify_axi_regs.py [--lite] [--quality N]
@@ -49,7 +49,7 @@ NUM_FRAMES = 2
 _CORE_RTL = [
     'bram_sdp.v',
     'dct_1d.v', 'dct_2d.v', 'input_buffer.v', 'quantizer.v',
-    'zigzag_reorder.v', 'huffman_encoder.v', 'bitstream_packer.v',
+    'huffman_encoder.v', 'bitstream_packer.v',
     'jfif_writer.v', 'axi4_lite_regs.v', 'rgb_to_ycbcr.v',
     'mjpegzero_enc_top.v',
 ]
@@ -147,7 +147,7 @@ def main():
     parser.add_argument('--lite',    action='store_true',
                         help='Test LITE_MODE=1 (quality writes ignored)')
     parser.add_argument('--quality', type=int, default=75,
-                        help='QUALITY register value to write (default: 75)')
+                        help='Configured Lite quality or full-mode QUALITY write value (default: 75)')
     args = parser.parse_args()
 
     iverilog = find_tool('iverilog')

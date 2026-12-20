@@ -74,6 +74,7 @@ def simulate(args, folder, top, bench, defines):
     failures = ("SOME TESTS FAILED", "FAIL:", "WATCHDOG", "** Error:", "** Fatal:")
     if "ALL TESTS PASSED" not in output or any(word in output for word in failures):
         raise RuntimeError("Testbench failed or did not finish cleanly:\n" + output[-2500:])
+    return output
 
 
 def check_jpeg(path, reference, width, height, restart_baseline=None, exif=False):
@@ -134,6 +135,8 @@ def encoder_case(args, run_root, mode, quality, feature="normal", large=False):
                      "reference_4mcu_bytes.hex"):
             shutil.copy2(vectors / name, local / name)
         defines = {"TEST_QUALITY": quality}
+        if feature == "normal" and quality == 75:
+            defines["VERIFY_AXI_REGS"] = 1
         if mode == "lite":
             defines.update(LITE_MODE=1, LITE_QUALITY=quality)
         reference = vectors / ("reference_4mcu.jpg" if quality == 95 else f"reference_4mcu_q{quality}.jpg")
@@ -159,12 +162,14 @@ def encoder_case(args, run_root, mode, quality, feature="normal", large=False):
             defines["RESTART_INTERVAL"] = 1
         top = "tb_iverilog"
         if large:
-            from jpeg_encoder import encode_jpeg
-            import numpy as np
+            from generate_test_vectors import words_to_planes
+            from jpeg_encoder import encode_jpeg_from_planes
             reference = folder / "reference.jpg"
-            with Image.open(vectors / "source.png") as img:
-                with contextlib.redirect_stdout(io.StringIO()):
-                    encode_jpeg(np.array(img.convert("RGB")), quality=quality, output_path=str(reference))
+            with (vectors / "yuyv_720p.hex").open() as src:
+                words = [int(line, 16) for line in src]
+            with contextlib.redirect_stdout(io.StringIO()):
+                encode_jpeg_from_planes(*words_to_planes(words, width, height),
+                                        quality=quality, output_path=str(reference))
             shutil.copy2(vectors / "yuyv_720p.hex", local / "yuyv_720p.hex")
             defines.update(TB_IMG_WIDTH=width, TB_IMG_HEIGHT=height,
                            TV_HEX_FILE='"test_vectors/yuyv_720p.hex"')
@@ -198,12 +203,32 @@ def unit_case(args, run_root, top):
     return result
 
 
+def stream_case(args, run_root, tag, options):
+    folder = run_root / tag
+    folder.mkdir()
+    backend = "iverilog" if args.sim == "icarus" else "modelsim-" + args.language
+    result = {"case": tag, "status": "FAIL", "artifacts": tag, "options": options}
+    try:
+        command([sys.executable, ROOT / "scripts/verify_stream.py", "--sim", backend,
+                 "--build-dir", folder / "run", *options], folder, "stream")
+        result["frames"] = []
+        for p in sorted((folder / "run").glob("sim_output_f*.jpg")):
+            data = p.read_bytes()
+            result["frames"].append({"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        result["status"] = "PASS"
+    except Exception as exc:
+        result["error"] = str(exc)
+    (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(f"{result['status']} {tag}" + (": " + result["error"] if "error" in result else ""), flush=True)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sim", choices=["modelsim", "icarus"], default="modelsim")
     parser.add_argument("--language", choices=["verilog", "vhdl"], default="verilog")
-    parser.add_argument("--suite", choices=["smoke", "regression", "unit", "precision", "720p", "all"], default="smoke",
-                        help="all = regression + unit; precision = strict Q100 / Q95 multirow checks (known mismatches); 720p = long run")
+    parser.add_argument("--suite", choices=["smoke", "regression", "unit", "stream", "precision", "720p", "all"], default="smoke",
+                        help="all = regression + unit + stream + precision; precision = strict Q100 / Q95 multirow checks; 720p = long run")
     args = parser.parse_args()
     if args.sim == "icarus" and args.language == "vhdl":
         parser.error("Icarus supports Verilog only; use ModelSim or tb/cocotb/test_runner.py for VHDL")
@@ -229,7 +254,7 @@ def main():
         report["failed"] = len(report["cases"]) - report["passed"]
         (run_root / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
-    if args.suite != "unit":
+    if args.suite not in ("unit", "stream"):
         prepare_vectors()
     if args.suite in ("smoke", "regression", "all"):
         for mode in ("full", "lite"):
@@ -239,7 +264,7 @@ def main():
         for mode in ("full", "lite"):
             for feature in ("rgb", "gaps", "min_width", "multiframe", "multirow", "exif", "restart"):
                 record(encoder_case(args, run_root, mode, 75 if feature == "multirow" else 95, feature))
-    if args.suite == "precision":
+    if args.suite in ("precision", "all"):
         for mode in ("full", "lite"):
             record(encoder_case(args, run_root, mode, 100))
             record(encoder_case(args, run_root, mode, 95, "multirow"))
@@ -247,8 +272,17 @@ def main():
         for mode in ("full", "lite"):
             record(encoder_case(args, run_root, mode, 95, large=True))
     if args.suite in ("unit", "all"):
-        for top in ("tb_zigzag_gapless", "tb_packer_backpressure", "tb_packer_restart"):
+        for top in ("tb_packer_backpressure", "tb_packer_restart"):
             record(unit_case(args, run_root, top))
+    if args.suite in ("stream", "all"):
+        for tag, options in [
+            ("stream_dimensions", ["--dims", "128x24,64x8,256x16", "--dims-early", "--rgb", "--exif"]),
+            ("stream_control", ["--quality2", "50", "--toggle-enable", "--restart", "2", "--gaps"]),
+            ("stream_lite", ["--lite", "--quality", "100", "--width", "64", "--height", "8",
+                             "--frames", "2", "--huff-banks", "2"]),
+            ("stream_wide", ["--width", "4096", "--height", "8", "--frames", "1"]),
+        ]:
+            record(stream_case(args, run_root, tag, options))
     print(f"RESULT: {report['passed']}/{len(report['cases'])} passed; {run_root / 'report.json'}")
     return 1 if report["failed"] else 0
 

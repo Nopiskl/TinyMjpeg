@@ -1,68 +1,46 @@
-# 本地验证记录
+# 编码器验证记录
 
-验证日期：2026-09-30。
+2026-12-21 在 Windows 上使用 ModelSim SE-64 2020.4 执行。仿真命令见
+[功能仿真](../docs/SIMULATION.md)，各组结果和工具版本见 [summary.json](summary.json)。
 
-环境：Windows，ModelSim SE-64 2020.4，Python 及 NumPy/Pillow。
-本记录仅陈述实际执行结果。机器可读汇总见 [summary.json](summary.json)。
+| 套件 | Verilog | VHDL | 两套实现的 JPEG 比对 |
+| --- | --- | --- | --- |
+| 功能回归 | [30/30](reports/modelsim-verilog-all.json) | [30/30](reports/modelsim-vhdl-all.json) | 35 对逐字节一致 |
+| 720p | [2/2](reports/modelsim-verilog-720p.json) | [2/2](reports/modelsim-vhdl-720p.json) | 2 对逐字节一致 |
+| 单独复跑精度测试 | [4/4](reports/modelsim-verilog-precision.json) | [4/4](reports/modelsim-vhdl-precision.json) | 4 对逐字节一致，已计入功能回归 |
 
-## 默认功能回归
+功能回归覆盖 20 个常规和边界用例、4 个精度用例、2 个打包器单元测试和
+4 个流式用例。流式用例共输出 9 帧，包含帧中改质量、暂停输入、重启标记、
+RGB、EXIF、提前设置下一帧尺寸、Lite 双缓冲和 4096×8 宽图。
+Q75 常规用例额外检查 AXI4-Lite 的 AW/W 两种先后顺序、字节写使能、零写使能和响应保持。
 
-| 检查 | 结果 | 证据 |
+## 精度和时序
+
+高画质用例保持逐系数绝对误差上限 1。对同一份 RTL 输出，切换参考模型的输入得到下表。
+两种语言和 Full、Lite 两个模式的结果相同。
+
+| 配置 | 取整前浮点分量的最大 DC / AC 差 | 送入 RTL 的 8 位分量的最大 DC / AC 差 |
 | --- | --- | --- |
-| Verilog，`--suite all` | 23/23 PASS | [报告](reports/modelsim-verilog-all.json) |
-| VHDL，`--suite all` | 23/23 PASS | [报告](reports/modelsim-vhdl-all.json) |
-| 仅复制源文件，带空格路径，从外部工作目录运行 | 6/6 PASS | [报告](reports/portability-smoke.json) |
-| Verilog/VHDL 输出比较 | 默认回归的 22 对 JPEG 全部逐字节一致 | [汇总](summary.json) |
-| Huffman 标准表检查 | PASS | [输出](reports/verify_huffman_rom.txt) |
-| Lite 质量表检查 | PASS | [输出](reports/verify_lite_quality.txt) |
-| Verilog/VHDL/Python 质量缩放一致性 | PASS | [输出](reports/verify_quality_scale.txt) |
-| 人为损坏 DHT 表编号的 JPEG | 被完整解码检查拒绝 | [汇总](summary.json) |
+| Q100，64×8 | 1 / 3 | 1 / 1 |
+| Q95，64×16 | 1 / 2 | 1 / 1 |
 
-默认回归包含：
+参考编码器使用解包后的 YUYV 样本。该实验隔离了输入取整造成的差异。
+单帧 1280×720 Q95 离线测试图在两种模式下均输出 776,979 字节。
+从测试平台开始喂入像素到最后一个 JPEG 字节，Full 用时 1,854,324 个周期，
+Lite 用时 1,854,322 个周期。仿真中下游始终接收，数据不包含 DMA 和 DDR 等待。
 
-- 两种模式的 Q50/Q75/Q95 编码，共 6 项。
-- 两种模式各 7 项边界测试：RGB、输入间隙、16×8、两帧、Q75 的 64×16 跨行、EXIF、重启。
-- Zigzag 连续块、打包器反压、打包器重启，共 3 项。
+VHDL 仿真在 0 ps 和首个复位时钟沿出现 NUMERIC_STD 未初始化值警告。
+检查过的仿真日志未发现进入正常工作后重复出现该警告。
+本地功能测试未覆盖综合、布局布线、时序收敛或上板运行。
 
-每种语言有 20 项端到端编码测试，其中两个多帧用例各输出两帧，总计 22 帧。
-这些结果支持已测配置和激励下的功能行为，不代表所有参数组合均已覆盖。
+## 其他检查
 
-## 保留的严格数值对照失败
+- 将 rtl、tb、model 和 scripts 复制到带空格的路径，从外部工作目录启动仿真，
+  [Verilog 冒烟测试 6/6 通过](reports/portability-smoke.json)。
+- 人为损坏 DHT 表编号后，完整 JPEG 解码检查按预期拒绝该文件。
+- [Huffman ROM](reports/verify_huffman_rom.txt)、[Lite 质量表](reports/verify_lite_quality.txt)
+  和[质量缩放一致性](reports/verify_quality_scale.txt)检查通过。
 
-```sh
-python scripts/run_sim.py --sim modelsim --suite precision
-python scripts/run_sim.py --sim modelsim --language vhdl --suite precision
-```
-
-| 配置 | 最大 DC 差 | 最大 AC 差 | 原容差 | Verilog / VHDL |
-| --- | ---: | ---: | ---: | --- |
-| Full，Q100，64×8 | 1 | 3 | 1 | FAIL / FAIL |
-| Lite，Q100，64×8 | 1 | 3 | 1 | FAIL / FAIL |
-| Full，Q95，64×16 | 1 | 2 | 1 | FAIL / FAIL |
-| Lite，Q95，64×16 | 1 | 2 | 1 | FAIL / FAIL |
-
-逐项证据：[Verilog](reports/modelsim-verilog-precision.json)、
-[VHDL](reports/modelsim-vhdl-precision.json)。两个命令均返回退出码 1。
-
-这些用例在仿真 testbench、JPEG 完整解码、尺寸、采样和量化表检查之后，
-因系数误差超过容差而失败。RTL 和 Python 参考使用不同数值实现，
-具体算术偏差仍需定位。
-
-默认跨行用例采用 Q75，Q95 跨行与 Q100 被明确放在 `precision` 套件中，
-用于持续保留这组已知失败。默认回归通过不表示严格压力套件通过。
-
-## 还没有执行的路径
-
-- Icarus Verilog 仿真后端。
-- GHDL/cocotb 仿真后端。
-- GitHub Actions 远端 CI。
-- 完整 720p 套件。
-- 综合、布局布线、时序和上板验证；项目范围不包含这些流程。
-
-相关入口或 CI 配置已经整理，但没有将“提供入口”记为“验证通过”。
-
-## 证据保留方式
-
-`verification/reports/` 保存本次汇总报告快照。JSON 中的 `source_report` 与 `artifact_root`
-指向当时的项目内相对路径；详细编译日志、仿真日志、工作库和图像位于 `build/`。
-可删除并重新生成 `build/`，但删除后历史报告中的详细产物路径将不可访问。
+报告中的 source_report 和 artifact_root 记录运行时的相对路径。详细日志、工作库和图像
+生成在 build/ 下。远程 Icarus 和 GHDL 的执行结果见
+[GitHub Actions](https://github.com/Nopiskl/TinyMjpeg/actions/workflows/ci.yml)。

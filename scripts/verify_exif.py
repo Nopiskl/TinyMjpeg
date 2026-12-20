@@ -49,7 +49,7 @@ TV_DIR     = os.path.join(PROJ_DIR, 'build', 'vectors')
 _CORE_RTL = [
     'bram_sdp.v',
     'dct_1d.v', 'dct_2d.v', 'input_buffer.v', 'quantizer.v',
-    'zigzag_reorder.v', 'huffman_encoder.v', 'bitstream_packer.v',
+    'huffman_encoder.v', 'bitstream_packer.v',
     'jfif_writer.v', 'axi4_lite_regs.v', 'rgb_to_ycbcr.v',
     'mjpegzero_enc_top.v',
 ]
@@ -79,6 +79,10 @@ def compile_rtl(iverilog, vvp_out, defines):
 
 
 def run_sim(vvp, vvp_out, build_dir, output_jpg):
+    # Remove outputs of earlier runs so a sim that writes nothing cannot pass
+    for stale in (os.path.join(build_dir, 'sim_output.jpg'), output_jpg):
+        if os.path.exists(stale):
+            os.remove(stale)
     cmd = [vvp, vvp_out]
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=build_dir)
     if result.stdout:

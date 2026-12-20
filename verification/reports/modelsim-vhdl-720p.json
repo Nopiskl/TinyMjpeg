@@ -1,0 +1,72 @@
+{
+  "project": "TinyMjpeg",
+  "simulator": "modelsim",
+  "language": "vhdl",
+  "suite": "720p",
+  "started_utc": "2026-12-20T16:39:02.571412+00:00",
+  "cases": [
+    {
+      "case": "full_q95_1280x720_normal",
+      "status": "PASS",
+      "artifacts": "full_q95_1280x720_normal",
+      "frames": [
+        {
+          "bytes": 776979,
+          "sha256": "65381d6bb402cec52b19c2167860532dfaac7d9b9bd85a87d365cca0a455f7c7",
+          "dimensions": [
+            1280,
+            720
+          ],
+          "pillow_full_decode": true,
+          "quantization_tables_match": true,
+          "sampling_422": true,
+          "max_dc_difference": 1,
+          "max_ac_difference": 1,
+          "coefficient_tolerance": 1
+        }
+      ],
+      "seconds": 23.329
+    },
+    {
+      "case": "lite_q95_1280x720_normal",
+      "status": "PASS",
+      "artifacts": "lite_q95_1280x720_normal",
+      "frames": [
+        {
+          "bytes": 776979,
+          "sha256": "65381d6bb402cec52b19c2167860532dfaac7d9b9bd85a87d365cca0a455f7c7",
+          "dimensions": [
+            1280,
+            720
+          ],
+          "pillow_full_decode": true,
+          "quantization_tables_match": true,
+          "sampling_422": true,
+          "max_dc_difference": 1,
+          "max_ac_difference": 1,
+          "coefficient_tolerance": 1
+        }
+      ],
+      "seconds": 23.172
+    }
+  ],
+  "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
+  "rtl_sha256": {
+    "rtl/vhdl/mjpegzero_pkg.vhd": "7bede7aa8289112c72cea70b6ffa63094a148af8b022fbea4f0cc0bb4f29f2e5",
+    "rtl/vhdl/axi4_lite_regs.vhd": "f1ce81db3c41eb38e6dc7d6d719f36664e0483f977df697bc7410055382981de",
+    "rtl/vhdl/bram_sdp.vhd": "007eba615655bf96b8d78b7efca2702c093102d1c41d870407e7a011ab99fadd",
+    "rtl/vhdl/input_buffer.vhd": "6c90b16bbc4ae9a181636654917514014da405d700e86145159963b2ed416f85",
+    "rtl/vhdl/dct_1d.vhd": "a514f2fcba659c330ef72a01f1b0b5e6a47be27674e6348acc43d2c62c275581",
+    "rtl/vhdl/dct_2d.vhd": "0cbf5d3bf3584dc08d8d2b72cfd1dbad2eabd9f1b63a729360f13803dd0aa387",
+    "rtl/vhdl/quantizer.vhd": "b0e7d76b7883731db288af1765543bdb503f724d7eacbe08b1b7a3f9b3f11dfc",
+    "rtl/vhdl/huffman_encoder.vhd": "151a293c8089603eb55a3bd51d8809ec4453c3785bfc1def40a2f8d81559b02f",
+    "rtl/vhdl/bitstream_packer.vhd": "1cba7594426aaaae14abac083e6416f3da5e7ba5ceac3c538a7f5d01c082e83d",
+    "rtl/vhdl/rgb_to_ycbcr.vhd": "9877dfc4d891f357bf1b477acf2ac76ecbe0558fa95b1dd2ab195b20ca5b4ed0",
+    "rtl/vhdl/jfif_writer.vhd": "ad685e15d2fe3c89fc4b43b92d0622c1eb240d32c35b9f658d19a2bb601858b8",
+    "rtl/vhdl/mjpegzero_enc_top.vhd": "d5050245576dbe022f581dc77960f2a8e8e8eb4182976ac59cbd4052a47e56e3"
+  },
+  "passed": 2,
+  "failed": 0,
+  "source_report": "build/modelsim/vhdl/20261221_003902_570435/report.json",
+  "artifact_root": "build/modelsim/vhdl/20261221_003902_570435"
+}

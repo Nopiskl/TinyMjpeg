@@ -3,7 +3,7 @@
   "simulator": "modelsim",
   "language": "verilog",
   "suite": "all",
-  "started_utc": "2026-09-29T17:36:43.082119+00:00",
+  "started_utc": "2026-12-20T16:37:30.910428+00:00",
   "cases": [
     {
       "case": "full_q50_64x8_normal",
@@ -25,7 +25,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.312
+      "seconds": 2.235
     },
     {
       "case": "full_q75_64x8_normal",
@@ -47,7 +47,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.235
+      "seconds": 2.218
     },
     {
       "case": "full_q95_64x8_normal",
@@ -64,12 +64,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.312
+      "seconds": 2.235
     },
     {
       "case": "lite_q50_64x8_normal",
@@ -91,7 +91,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.266
+      "seconds": 3.109
     },
     {
       "case": "lite_q75_64x8_normal",
@@ -113,7 +113,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.359
+      "seconds": 2.5
     },
     {
       "case": "lite_q95_64x8_normal",
@@ -130,12 +130,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.266
+      "seconds": 2.672
     },
     {
       "case": "full_q95_64x8_rgb",
@@ -157,7 +157,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.281
+      "seconds": 2.703
     },
     {
       "case": "full_q95_64x8_gaps",
@@ -174,12 +174,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.282
+      "seconds": 2.641
     },
     {
       "case": "full_q95_16x8_min_width",
@@ -201,7 +201,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.312
+      "seconds": 2.734
     },
     {
       "case": "full_q95_64x8_multiframe",
@@ -218,7 +218,7 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         },
@@ -232,12 +232,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.235
+      "seconds": 2.234
     },
     {
       "case": "full_q75_64x16_multirow",
@@ -254,12 +254,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.421
+      "seconds": 2.438
     },
     {
       "case": "full_q95_64x8_exif",
@@ -276,13 +276,13 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1,
           "exif_valid": true
         }
       ],
-      "seconds": 2.282
+      "seconds": 2.594
     },
     {
       "case": "full_q95_64x8_restart",
@@ -302,7 +302,7 @@
           "restart_matches_baseline": true
         }
       ],
-      "seconds": 2.328
+      "seconds": 2.593
     },
     {
       "case": "lite_q95_64x8_rgb",
@@ -324,7 +324,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.39
+      "seconds": 2.594
     },
     {
       "case": "lite_q95_64x8_gaps",
@@ -341,12 +341,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.407
+      "seconds": 2.625
     },
     {
       "case": "lite_q95_16x8_min_width",
@@ -368,7 +368,7 @@
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.297
+      "seconds": 2.641
     },
     {
       "case": "lite_q95_64x8_multiframe",
@@ -385,7 +385,7 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         },
@@ -399,12 +399,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.296
+      "seconds": 2.594
     },
     {
       "case": "lite_q75_64x16_multirow",
@@ -421,12 +421,12 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1
         }
       ],
-      "seconds": 2.266
+      "seconds": 2.594
     },
     {
       "case": "lite_q95_64x8_exif",
@@ -443,13 +443,13 @@
           "pillow_full_decode": true,
           "quantization_tables_match": true,
           "sampling_422": true,
-          "max_dc_difference": 0,
+          "max_dc_difference": 1,
           "max_ac_difference": 1,
           "coefficient_tolerance": 1,
           "exif_valid": true
         }
       ],
-      "seconds": 2.25
+      "seconds": 2.594
     },
     {
       "case": "lite_q95_64x8_restart",
@@ -469,12 +469,95 @@
           "restart_matches_baseline": true
         }
       ],
-      "seconds": 2.281
+      "seconds": 2.718
     },
     {
-      "case": "tb_zigzag_gapless",
+      "case": "full_q100_64x8_normal",
       "status": "PASS",
-      "artifacts": "tb_zigzag_gapless"
+      "artifacts": "full_q100_64x8_normal",
+      "frames": [
+        {
+          "bytes": 1021,
+          "sha256": "c45bb3de7e94a534f50338fd7c68e47e3b824b7174523297e7f0fee926237411",
+          "dimensions": [
+            64,
+            8
+          ],
+          "pillow_full_decode": true,
+          "quantization_tables_match": true,
+          "sampling_422": true,
+          "max_dc_difference": 1,
+          "max_ac_difference": 1,
+          "coefficient_tolerance": 1
+        }
+      ],
+      "seconds": 2.657
+    },
+    {
+      "case": "full_q95_64x16_multirow",
+      "status": "PASS",
+      "artifacts": "full_q95_64x16_multirow",
+      "frames": [
+        {
+          "bytes": 1348,
+          "sha256": "a4994a77c3a3eaa619254f0dde9f0e9469726c2d6b0e8f3a4e65e495a336261b",
+          "dimensions": [
+            64,
+            16
+          ],
+          "pillow_full_decode": true,
+          "quantization_tables_match": true,
+          "sampling_422": true,
+          "max_dc_difference": 1,
+          "max_ac_difference": 1,
+          "coefficient_tolerance": 1
+        }
+      ],
+      "seconds": 2.687
+    },
+    {
+      "case": "lite_q100_64x8_normal",
+      "status": "PASS",
+      "artifacts": "lite_q100_64x8_normal",
+      "frames": [
+        {
+          "bytes": 1021,
+          "sha256": "c45bb3de7e94a534f50338fd7c68e47e3b824b7174523297e7f0fee926237411",
+          "dimensions": [
+            64,
+            8
+          ],
+          "pillow_full_decode": true,
+          "quantization_tables_match": true,
+          "sampling_422": true,
+          "max_dc_difference": 1,
+          "max_ac_difference": 1,
+          "coefficient_tolerance": 1
+        }
+      ],
+      "seconds": 2.64
+    },
+    {
+      "case": "lite_q95_64x16_multirow",
+      "status": "PASS",
+      "artifacts": "lite_q95_64x16_multirow",
+      "frames": [
+        {
+          "bytes": 1348,
+          "sha256": "a4994a77c3a3eaa619254f0dde9f0e9469726c2d6b0e8f3a4e65e495a336261b",
+          "dimensions": [
+            64,
+            16
+          ],
+          "pillow_full_decode": true,
+          "quantization_tables_match": true,
+          "sampling_422": true,
+          "max_dc_difference": 1,
+          "max_ac_difference": 1,
+          "coefficient_tolerance": 1
+        }
+      ],
+      "seconds": 2.688
     },
     {
       "case": "tb_packer_backpressure",
@@ -485,25 +568,124 @@
       "case": "tb_packer_restart",
       "status": "PASS",
       "artifacts": "tb_packer_restart"
+    },
+    {
+      "case": "stream_dimensions",
+      "status": "PASS",
+      "artifacts": "stream_dimensions",
+      "options": [
+        "--dims",
+        "128x24,64x8,256x16",
+        "--dims-early",
+        "--rgb",
+        "--exif"
+      ],
+      "frames": [
+        {
+          "bytes": 1746,
+          "sha256": "f9f1ea31920464be2db6cba4218663d1ab73be28ae13fe0e9d53a38fe0364dc3"
+        },
+        {
+          "bytes": 897,
+          "sha256": "cb221c65d4671f52cded4abb514e0ac8f68c436aefd011c251e15ddea56518e1"
+        },
+        {
+          "bytes": 2290,
+          "sha256": "64bc0861eaf499f90d733cc61ee00291bc400e11745905d4ce2a380e4aeac9b7"
+        }
+      ]
+    },
+    {
+      "case": "stream_control",
+      "status": "PASS",
+      "artifacts": "stream_control",
+      "options": [
+        "--quality2",
+        "50",
+        "--toggle-enable",
+        "--restart",
+        "2",
+        "--gaps"
+      ],
+      "frames": [
+        {
+          "bytes": 1652,
+          "sha256": "c78585f328f1865a0237f08883cee3dd485dbe7856e57d676295246da05007cd"
+        },
+        {
+          "bytes": 1432,
+          "sha256": "83c2afcb60a251d049e05dcca1b67b7203e738987317d2671dd724b692c6016c"
+        },
+        {
+          "bytes": 1401,
+          "sha256": "cb5d5e61971bc50c60fffe57813e0647fe59da89406aec04244e5383dec1ccc6"
+        }
+      ]
+    },
+    {
+      "case": "stream_lite",
+      "status": "PASS",
+      "artifacts": "stream_lite",
+      "options": [
+        "--lite",
+        "--quality",
+        "100",
+        "--width",
+        "64",
+        "--height",
+        "8",
+        "--frames",
+        "2",
+        "--huff-banks",
+        "2"
+      ],
+      "frames": [
+        {
+          "bytes": 1021,
+          "sha256": "c45bb3de7e94a534f50338fd7c68e47e3b824b7174523297e7f0fee926237411"
+        },
+        {
+          "bytes": 1358,
+          "sha256": "b6e3d187368387fe9051a41aa32b420e55618379194352e42e7c1a324f7eb9f2"
+        }
+      ]
+    },
+    {
+      "case": "stream_wide",
+      "status": "PASS",
+      "artifacts": "stream_wide",
+      "options": [
+        "--width",
+        "4096",
+        "--height",
+        "8",
+        "--frames",
+        "1"
+      ],
+      "frames": [
+        {
+          "bytes": 12657,
+          "sha256": "f09f6c22f16dadf33c1cdfe5e96f6ebf4fac9f32b4d7cdb2ef9f3b36c5cc0d6d"
+        }
+      ]
     }
   ],
   "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
   "rtl_sha256": {
-    "rtl/verilog/bram_sdp.v": "e2e09c84136c06a0fc0cdd5fb8fd14e1e095a706cba6dfa47a06ad6146a2d3f4",
-    "rtl/verilog/dct_1d.v": "9edc43739c355b223f98ccd2725cc3ac9058292adb8eb1969da036d9d8ff5061",
-    "rtl/verilog/dct_2d.v": "36f79842f7451d05e3b12bd70bdc543d982ddea01adf3a3743559798054aa0f1",
-    "rtl/verilog/input_buffer.v": "000a628f2c8a61c888436614da687d682d751026275ffe83c29be6f35804b50b",
-    "rtl/verilog/quantizer.v": "0fd3049aa9f1040a4068b30aa2e9bdcf931782a20b1b454ae1e2e56f3063ca91",
-    "rtl/verilog/zigzag_reorder.v": "09a248986aafdf79292d2f4dc7cdd70786953a818a1ef843d737049dc6f9a701",
-    "rtl/verilog/huffman_encoder.v": "a13acd9d0bf075be1d853f702e5c60a45c141f1e5370049cf67cca21fb37c807",
-    "rtl/verilog/bitstream_packer.v": "65720490bfd1f3624c71eaaa1a2a9519e56dc43b20977fe6e58a37c95872e725",
-    "rtl/verilog/jfif_writer.v": "c671c37a073b98b0bf04d7fdf330384a663f892bd69966f9e0f0358e25bf2ee4",
-    "rtl/verilog/axi4_lite_regs.v": "8aa530fdc8fc1396ff62dddb7ec4ecc820a48a882f76cea5a0ebdc5c6a4ec6de",
+    "rtl/verilog/bram_sdp.v": "7fcf99b60a4a9afdf92816e0e1cab85bbaf41438107fdb483ab8d981efaed32d",
+    "rtl/verilog/dct_1d.v": "9535f72a767856b5d14a86f3ab5ce32f50513f1cf6946fb6625ad6009ab6bd9e",
+    "rtl/verilog/dct_2d.v": "69264eafa81baa42fa03706f43a5e78f811950b0f2614159d9be4b50af56e69a",
+    "rtl/verilog/input_buffer.v": "dcb8768a9eb0e5e22b81c06d946d5673a3eb37da9c4b0a9614de8ddb811eed97",
+    "rtl/verilog/quantizer.v": "b90924c3a6b6f5928bb8bfeb2382536d68f586c55aa5be6fa701fd4ebcaa9e8d",
+    "rtl/verilog/huffman_encoder.v": "62f17a9984142742f44c3d885a7853eb1a2b2c65aefaf8263528ad9f09322155",
+    "rtl/verilog/bitstream_packer.v": "2d286b628b392d13c3d876cf93bbf301a4b5629c62f676b5d254ffadee64644c",
+    "rtl/verilog/jfif_writer.v": "5a35d4e26a841d020be5ba4b1484d717ce947500c2eaf2f7f0837a6af34a7af9",
+    "rtl/verilog/axi4_lite_regs.v": "268bd764537bb25fcd58ef4e3c62c2806b51ef3508db523a5db81f96fbb7926c",
     "rtl/verilog/rgb_to_ycbcr.v": "cffbacbfb2749e3187f32a7f426f6e169e917ba7767ec276c137a6b9ff87744a",
-    "rtl/verilog/mjpegzero_enc_top.v": "680b10f1678e1ea6b6e51ea1511c8d0a4e971e08a8ca10f81526f9de3e4bd930"
+    "rtl/verilog/mjpegzero_enc_top.v": "de02486ddb64e27cd8fffade0d7ed74a13cae2a11b054839500f9262257f39b4"
   },
-  "passed": 23,
+  "passed": 30,
   "failed": 0,
-  "source_report": "build/modelsim/verilog/20260930_013643_081437/report.json",
-  "artifact_root": "build/modelsim/verilog/20260930_013643_081437"
+  "source_report": "build/modelsim/verilog/20261221_003730_910428/report.json",
+  "artifact_root": "build/modelsim/verilog/20261221_003730_910428"
 }

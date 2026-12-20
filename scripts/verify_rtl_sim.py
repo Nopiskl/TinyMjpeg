@@ -46,8 +46,7 @@ TV_DIR     = os.path.join(PROJ_DIR, 'build', 'vectors')
 NUM_MCUS       = 4
 MAX_COEFF_DIFF = 1   # JPEG fixed-point rounding tolerance
 
-# Quality levels to exercise; Q=95 reference is the committed file,
-# others are also committed under reference_4mcu_q<Q>.jpg
+# Reference JPEGs are generated offline from the packed YUYV words.
 TEST_QUALITIES = [50, 75, 95]
 
 
@@ -120,7 +119,7 @@ def find_vivado_unisims():
 # ---------------------------------------------------------------------------
 _CORE_RTL = [
     'dct_1d.v', 'dct_2d.v', 'input_buffer.v', 'quantizer.v',
-    'zigzag_reorder.v', 'huffman_encoder.v', 'bitstream_packer.v',
+    'huffman_encoder.v', 'bitstream_packer.v',
     'jfif_writer.v', 'axi4_lite_regs.v', 'rgb_to_ycbcr.v',
     'mjpegzero_enc_top.v',
 ]
@@ -384,7 +383,12 @@ def run_one(iverilog, vvp, build_dir, lite_mode, quality,
         defines['DUMP_VCD'] = 1
         defines['VCD_FILE'] = f'"tb_iverilog_{tag}.vcd"'
 
-    # 1. Compile
+    # 1. Compile. Remove outputs of earlier runs first so a sim that writes
+    # nothing can never be scored against a stale JPEG.
+    default_out = os.path.join(build_dir, 'sim_output.jpg')
+    for stale in (default_out, output_jpg):
+        if os.path.exists(stale):
+            os.remove(stale)
     if not compile_rtl(iverilog, vvp_out, defines, unisims_dir=unisims_dir):
         return False
 
@@ -395,7 +399,6 @@ def run_one(iverilog, vvp, build_dir, lite_mode, quality,
         return False
 
     # Rename the default output to the tagged filename
-    default_out = os.path.join(build_dir, 'sim_output.jpg')
     if os.path.exists(default_out):
         os.replace(default_out, output_jpg)
 
@@ -452,13 +455,16 @@ def _compile_and_sim(iverilog, vvp, build_dir, lite_mode, quality, restart_inter
     if restart_interval:
         defines['RESTART_INTERVAL'] = restart_interval
     vvp_out = os.path.join(build_dir, f'sim_{tag}.vvp')
+    default_out = os.path.join(build_dir, 'sim_output.jpg')
+    out_jpg = os.path.join(build_dir, f'sim_output_{tag}.jpg')
+    for stale in (default_out, out_jpg):
+        if os.path.exists(stale):
+            os.remove(stale)
     if not compile_rtl(iverilog, vvp_out, defines):
         return None
     ok, _ = run_simulation(vvp, vvp_out, build_dir)
     if not ok:
         return None
-    default_out = os.path.join(build_dir, 'sim_output.jpg')
-    out_jpg = os.path.join(build_dir, f'sim_output_{tag}.jpg')
     if os.path.exists(default_out):
         os.replace(default_out, out_jpg)
     return out_jpg if os.path.exists(out_jpg) else None
@@ -533,9 +539,7 @@ def main():
                              'frame to golden (multi-frame regression: catches a DC '
                              'predictor not reset per start-of-scan). Default 1.')
     parser.add_argument('--quality', type=int, default=None,
-                        help='Test only this quality instead of 50/75/95. Q=100 (all-1s '
-                             'quant tables) is the corner that unmasks the gapless zigzag '
-                             'double-buffer bug, so it makes a good regression guard.')
+                        help='Test only this quality (50, 75, 95 or 100).')
     parser.add_argument('--restart', type=int, default=None, metavar='N',
                         help='Encode with restart_interval=N (DRI + RST markers) and '
                              'require the decoded image to be pixel-identical to the '
@@ -544,7 +548,7 @@ def main():
     unisims_dir = None
 
     mode_str = 'LITE_MODE=1 (fixed tables)' if args.lite else 'LITE_MODE=0 (full, runtime AXI)'
-    bram_str = 'behavioral rtl/bram_sdp.v'
+    bram_str = 'behavioral rtl/verilog/bram_sdp.v'
     print('=' * 65)
     print(f'RTL Simulation + Golden Verification  [{mode_str}]')
     print(f'BRAM model:  {bram_str}')
@@ -564,23 +568,9 @@ def main():
 
     os.makedirs(BUILD_DIR, exist_ok=True)
 
-    # Auto-generate test vectors if any key file is missing
-    _key_vectors = [
-        os.path.join(TV_DIR, 'yuyv_input.hex'),
-        os.path.join(TV_DIR, 'reference_4mcu.jpg'),
-        os.path.join(TV_DIR, 'reference_4mcu_q50.jpg'),
-        os.path.join(TV_DIR, 'reference_4mcu_q75.jpg'),
-        os.path.join(TV_DIR, 'reference_4mcu_rgb.jpg'),
-    ]
-    if not all(os.path.isfile(f) for f in _key_vectors):
-        print('  Test vectors missing — running generate_test_vectors.py ...')
-        gen = os.path.join(SCRIPT_DIR, 'generate_test_vectors.py')
-        r = subprocess.run([sys.executable, gen], capture_output=True, text=True)
-        if r.stdout:
-            print(r.stdout)
-        if r.returncode != 0:
-            print(f'ERROR: generate_test_vectors.py failed:\n{r.stderr}')
-            return 1
+    # Old vector directories may contain pre-rounding RGB references.
+    subprocess.run([sys.executable, os.path.join(SCRIPT_DIR, 'generate_test_vectors.py')],
+                   check=True)
 
     # Sync test vectors into build dir (testbench reads relative paths)
     tv_dst = os.path.join(BUILD_DIR, 'test_vectors')
