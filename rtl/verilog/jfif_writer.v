@@ -41,6 +41,7 @@ module jfif_writer #(
     input  wire [15:0] img_height,
 
     // Q-table read port (from quantizer)
+    output wire        qt_rd_en,
     output reg  [5:0]  qt_rd_addr,
     output reg         qt_rd_is_chroma,
     /* verilator lint_off UNUSEDSIGNAL */
@@ -53,14 +54,20 @@ module jfif_writer #(
     input  wire        scan_last,         // End of scan data
     output wire        scan_ready,
 
-    // Output AXI4-Stream (no backpressure — consumer must always accept)
+    // Registered AXI4-Stream output
     output reg         m_axis_tvalid,
+    input  wire        m_axis_tready,
     output reg  [7:0]  m_axis_tdata,
     output reg         m_axis_tlast,
 
     // Status
     output wire        headers_done    // High when scan data can flow
 );
+
+    // An empty output register can take a byte even when the sink is stalled.
+    // Freeze the synchronous Q-table response with the header index.
+    wire output_free = !m_axis_tvalid || m_axis_tready;
+    assign qt_rd_en = output_free;
 
 generate
 if (LITE_MODE == 0) begin : g_full_header
@@ -432,7 +439,7 @@ if (LITE_MODE == 0) begin : g_full_header
     reg [9:0]  seg_idx;
     reg        qt_data_valid;
 
-    assign scan_ready = (state == S_SCAN_DATA);
+    assign scan_ready = (state == S_SCAN_DATA) && output_free;
     assign headers_done = (state == S_SCAN_DATA) || (state == S_EOI_0) ||
                           (state == S_EOI_1) || (state == S_DONE);
 
@@ -446,7 +453,7 @@ if (LITE_MODE == 0) begin : g_full_header
             qt_rd_addr    <= 6'd0;
             qt_rd_is_chroma <= 1'b0;
             qt_data_valid <= 1'b0;
-        end else begin
+        end else if (output_free) begin
             case (state)
                 S_IDLE: begin
                     m_axis_tvalid <= 1'b0;
@@ -1074,7 +1081,7 @@ end else begin : g_lite_header
     reg [3:0]  state;
     reg [9:0]  seg_idx;
 
-    assign scan_ready = (state == SL_SCAN_DATA);
+    assign scan_ready = (state == SL_SCAN_DATA) && output_free;
     assign headers_done = (state == SL_SCAN_DATA) || (state == SL_EOI_0) ||
                           (state == SL_EOI_1) || (state == SL_DONE);
 
@@ -1091,7 +1098,7 @@ end else begin : g_lite_header
             m_axis_tvalid <= 1'b0;
             m_axis_tdata  <= 8'd0;
             m_axis_tlast  <= 1'b0;
-        end else begin
+        end else if (output_free) begin
             case (state)
                 SL_IDLE: begin
                     m_axis_tvalid <= 1'b0;

@@ -172,7 +172,7 @@ async def golden(dut):
         cur = bytearray()
         while True:
             await RisingEdge(dut.clk)
-            if _i(dut.m_axis_jpg_tvalid):
+            if _i(dut.m_axis_jpg_tvalid) and _i(dut.m_axis_jpg_tready):
                 cur.append(_i(dut.m_axis_jpg_tdata) & 0xFF)
                 if _i(dut.m_axis_jpg_tlast):
                     frames.append(bytes(cur))
@@ -181,6 +181,7 @@ async def golden(dut):
     cocotb.start_soon(Clock(dut.clk, 10, "ns").start())
 
     dut.rst_n.value = 0
+    dut.m_axis_jpg_tready.value = 1
     for s in ("s_axis_vid_tvalid", "s_axis_vid_tlast", "s_axis_vid_tuser",
               "s_axi_awvalid", "s_axi_wvalid", "s_axi_bready",
               "s_axi_arvalid", "s_axi_rready"):

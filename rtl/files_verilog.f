@@ -8,4 +8,5 @@ rtl/verilog/bitstream_packer.v
 rtl/verilog/jfif_writer.v
 rtl/verilog/axi4_lite_regs.v
 rtl/verilog/rgb_to_ycbcr.v
+rtl/verilog/axis_frame_adapter.v
 rtl/verilog/mjpegzero_enc_top.v

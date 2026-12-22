@@ -227,8 +227,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sim", choices=["modelsim", "icarus"], default="modelsim")
     parser.add_argument("--language", choices=["verilog", "vhdl"], default="verilog")
-    parser.add_argument("--suite", choices=["smoke", "regression", "unit", "stream", "precision", "720p", "all"], default="smoke",
-                        help="all = regression + unit + stream + precision; precision = strict Q100 / Q95 multirow checks; 720p = long run")
+    parser.add_argument("--suite", choices=["smoke", "regression", "unit", "stream", "axi", "precision", "720p", "all"], default="smoke",
+                        help="all = regression + unit + stream + axi + precision; 720p runs separately")
     args = parser.parse_args()
     if args.sim == "icarus" and args.language == "vhdl":
         parser.error("Icarus supports Verilog only; use ModelSim or tb/cocotb/test_runner.py for VHDL")
@@ -254,7 +254,7 @@ def main():
         report["failed"] = len(report["cases"]) - report["passed"]
         (run_root / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
-    if args.suite not in ("unit", "stream"):
+    if args.suite not in ("unit", "stream", "axi"):
         prepare_vectors()
     if args.suite in ("smoke", "regression", "all"):
         for mode in ("full", "lite"):
@@ -283,6 +283,14 @@ def main():
             ("stream_wide", ["--width", "4096", "--height", "8", "--frames", "1"]),
         ]:
             record(stream_case(args, run_root, tag, options))
+    if args.suite in ("axi", "all"):
+        record(unit_case(args, run_root, "tb_axis_frame_adapter"))
+        for mode in ("full", "lite"):
+            options = ["--dma-input", "--output-stalls", "--dims", "128x24,64x8,256x16",
+                       "--dims-early", "--quality", "95", "--gaps", "--restart", "2"]
+            options += (["--quality2", "50", "--exif"] if mode == "full" else
+                        ["--lite", "--huff-banks", "2"])
+            record(stream_case(args, run_root, f"axi_{mode}", options))
     print(f"RESULT: {report['passed']}/{len(report['cases'])} passed; {run_root / 'report.json'}")
     return 1 if report["failed"] else 0
 

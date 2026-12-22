@@ -39,7 +39,8 @@ module mjpegzero_enc_top #(
     parameter EXIF_RES_UNIT = 2,                           // 1=no unit, 2=inch, 3=cm
     parameter RGB_INPUT     = 0,                           // 1 = 24-bit RGB AXI4-Stream input; 0 = 16-bit YUYV
     parameter HUFF_BANKS    = 4,                            // Huffman input-ring depth (blocks in flight): 2, 4, or 8 only; 4 sustains full DCT rate, 8 only helps bursty Huffman load
-    parameter VID_DATA_W    = (RGB_INPUT != 0) ? 24 : 16          // video input data width (derived, do not override)
+    parameter VID_DATA_W    = (RGB_INPUT != 0) ? 24 : 16,         // video input data width (derived, do not override)
+    parameter DMA_INPUT     = 0                             // 1 = one 16-bit YUYV packet per frame
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -51,8 +52,9 @@ module mjpegzero_enc_top #(
     input  wire        s_axis_vid_tlast,
     input  wire        s_axis_vid_tuser,
 
-    // AXI4-Stream Master - JPEG Output (8-bit, no backpressure)
+    // AXI4-Stream Master - JPEG output, one byte per handshake
     output wire        m_axis_jpg_tvalid,
+    input  wire        m_axis_jpg_tready,
     output wire [7:0]  m_axis_jpg_tdata,
     output wire        m_axis_jpg_tlast,
 
@@ -81,6 +83,10 @@ module mjpegzero_enc_top #(
     localparam MAX_H = (MAX_HEIGHT != 0) ? MAX_HEIGHT : IMG_HEIGHT;
 
     initial begin
+        if (DMA_INPUT != 0 && RGB_INPUT != 0) begin
+            $display("ERROR: DMA_INPUT requires 16-bit YUYV");
+            $finish;
+        end
         if (IMG_WIDTH <= 0 || IMG_HEIGHT <= 0) begin
             $display("ERROR: IMG_WIDTH and IMG_HEIGHT must be positive");
             $finish;
@@ -121,6 +127,7 @@ module mjpegzero_enc_top #(
     wire [15:0] ctrl_width;
     wire [15:0] ctrl_height;
     wire        sts_busy;
+    wire        sts_frame_error;
     wire        sts_frame_done_pulse;
     reg  [31:0] frame_cnt;
 
@@ -175,6 +182,7 @@ module mjpegzero_enc_top #(
     wire        bs_out_ready;
 
     // Q-table read port (quantizer -> JFIF writer)
+    wire        qt_rd_en;
     wire [5:0]  qt_rd_addr;
     wire        qt_rd_is_chroma;
     wire [7:0]  qt_rd_data;
@@ -498,6 +506,7 @@ module mjpegzero_enc_top #(
             // ENABLE=0 stalls the stream (no handshake) rather than
             // accepting and dropping pixels.
             wire rgb_tready;
+            assign sts_frame_error = 1'b0;
             assign s_axis_vid_tready = rgb_tready & ctrl_enable;
             // 24-bit {R,G,B} AXI4-Stream → 16-bit YUYV (3-cycle pipeline)
             rgb_to_ycbcr u_rgb2yuv (
@@ -516,11 +525,31 @@ module mjpegzero_enc_top #(
             );
         end else begin : g_yuyv_input
             // YUYV input: pass through; ENABLE=0 stalls (tready low)
-            assign s_axis_vid_tready = vid_yuyv_tready & ctrl_enable;
-            assign vid_yuyv_tdata    = s_axis_vid_tdata[15:0];
-            assign vid_yuyv_tvalid   = s_axis_vid_tvalid & ctrl_enable;
-            assign vid_yuyv_tlast    = s_axis_vid_tlast;
-            assign vid_yuyv_tuser    = s_axis_vid_tuser;
+            assign vid_yuyv_tdata = s_axis_vid_tdata[15:0];
+            if (DMA_INPUT != 0) begin : g_dma
+                wire packet_ready;
+                assign s_axis_vid_tready = packet_ready & ctrl_enable;
+                axis_frame_adapter u_adapter (
+                    .clk         (clk),
+                    .rst_n       (rst_int_n),
+                    .cfg_width   (ctrl_width),
+                    .cfg_height  (ctrl_height),
+                    .packet_valid(s_axis_vid_tvalid & ctrl_enable),
+                    .packet_ready(packet_ready),
+                    .packet_last (s_axis_vid_tlast),
+                    .video_valid (vid_yuyv_tvalid),
+                    .video_ready (vid_yuyv_tready),
+                    .video_sof   (vid_yuyv_tuser),
+                    .video_eol   (vid_yuyv_tlast),
+                    .frame_error (sts_frame_error)
+                );
+            end else begin : g_video
+                assign sts_frame_error = 1'b0;
+                assign s_axis_vid_tready = vid_yuyv_tready & ctrl_enable;
+                assign vid_yuyv_tvalid = s_axis_vid_tvalid & ctrl_enable;
+                assign vid_yuyv_tlast = s_axis_vid_tlast;
+                assign vid_yuyv_tuser = s_axis_vid_tuser;
+            end
             // The input buffer sees the external start-of-frame handshake
             // itself, so it takes the live size.
             assign ibuf_cfg_width    = ctrl_width;
@@ -538,7 +567,7 @@ module mjpegzero_enc_top #(
         if (!rst_int_n) begin
             jpg_byte_cnt    <= 32'd0;
             last_frame_size <= 32'd0;
-        end else if (m_axis_jpg_tvalid) begin
+        end else if (m_axis_jpg_tvalid && m_axis_jpg_tready) begin
             if (m_axis_jpg_tlast) begin
                 last_frame_size <= jpg_byte_cnt + 32'd1;
                 jpg_byte_cnt    <= 32'd0;
@@ -587,6 +616,7 @@ module mjpegzero_enc_top #(
         .ctrl_width           (ctrl_width),
         .ctrl_height          (ctrl_height),
         .sts_busy             (sts_busy),
+        .sts_frame_error      (sts_frame_error),
         .sts_frame_done_pulse (sts_frame_done_pulse),
         .sts_frame_cnt        (frame_cnt),
         .sts_frame_size       (last_frame_size)
@@ -651,6 +681,7 @@ module mjpegzero_enc_top #(
         .out_sof        (),
         /* verilator lint_on PINCONNECTEMPTY */
         .out_sob        (quant_out_sob),
+        .qt_rd_en       (qt_rd_en),
         .qt_rd_addr     (qt_rd_addr),
         .qt_rd_is_chroma(qt_rd_is_chroma),
         .qt_rd_data     (qt_rd_data),
@@ -725,6 +756,7 @@ module mjpegzero_enc_top #(
         .restart_interval (frame_restart),
         .img_width        (frame_w),
         .img_height       (frame_h),
+        .qt_rd_en         (qt_rd_en),
         .qt_rd_addr       (qt_rd_addr),
         .qt_rd_is_chroma  (qt_rd_is_chroma),
         .qt_rd_data       (qt_rd_data),
@@ -733,6 +765,7 @@ module mjpegzero_enc_top #(
         .scan_last        (bs_out_last),
         .scan_ready       (bs_out_ready),
         .m_axis_tvalid    (m_axis_jpg_tvalid),
+        .m_axis_tready    (m_axis_jpg_tready),
         .m_axis_tdata     (m_axis_jpg_tdata),
         .m_axis_tlast     (m_axis_jpg_tlast),
         .headers_done     (jfif_headers_done)

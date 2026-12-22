@@ -26,6 +26,11 @@ module tb_iverilog;
     // ========================================================================
     // Parameters
     // ========================================================================
+`ifdef DMA_INPUT
+    localparam TB_DMA_INPUT = 1;
+`else
+    localparam TB_DMA_INPUT = 0;
+`endif
     localparam CLK_PERIOD = 10;   // 100 MHz
 `ifdef TB_IMG_WIDTH
     localparam IMG_WIDTH  = `TB_IMG_WIDTH;
@@ -188,6 +193,7 @@ module tb_iverilog;
     reg         s_axis_vid_tuser;
 
     wire        m_axis_jpg_tvalid;
+    reg         m_axis_jpg_tready = 1'b1;
     wire [7:0]  m_axis_jpg_tdata;
     wire        m_axis_jpg_tlast;
 
@@ -230,6 +236,7 @@ module tb_iverilog;
         .EXIF_Y_RES    (TB_EXIF_Y_RES),
         .EXIF_RES_UNIT (TB_EXIF_RES_UNIT),
         .RGB_INPUT     (TB_RGB_INPUT),
+        .DMA_INPUT     (TB_DMA_INPUT),
         .HUFF_BANKS    (TB_HUFF_BANKS)
     ) dut (
         .clk               (clk),
@@ -240,6 +247,7 @@ module tb_iverilog;
         .s_axis_vid_tlast  (s_axis_vid_tlast),
         .s_axis_vid_tuser  (s_axis_vid_tuser),
         .m_axis_jpg_tvalid (m_axis_jpg_tvalid),
+        .m_axis_jpg_tready (m_axis_jpg_tready),
         .m_axis_jpg_tdata  (m_axis_jpg_tdata),
         .m_axis_jpg_tlast  (m_axis_jpg_tlast),
         .s_axi_awaddr      (s_axi_awaddr),
@@ -315,7 +323,9 @@ module tb_iverilog;
     end
 
     always @(posedge clk) begin
-        if (m_axis_jpg_tvalid) begin
+        if (m_axis_jpg_tvalid && m_axis_jpg_tready) begin
+            if (frames_completed >= TB_NUM_FRAMES)
+                $fatal(1, "FAIL: extra byte after final JPEG");
             if (!TB_STREAM)
                 $fwrite(frame_file, "%c", m_axis_jpg_tdata);
             $fwrite(output_file, "%c", m_axis_jpg_tdata);
@@ -329,7 +339,7 @@ module tb_iverilog;
             output_byte_cnt = output_byte_cnt + 1;
         end
 
-        if (m_axis_jpg_tlast && m_axis_jpg_tvalid) begin
+        if (m_axis_jpg_tlast && m_axis_jpg_tvalid && m_axis_jpg_tready) begin
             if (!TB_STREAM)
                 $fclose(frame_file);
             $fclose(output_file);
@@ -496,6 +506,112 @@ module tb_iverilog;
         end
     endtask
 
+    // A malformed first strip must not reach the encoder. Use the minimum
+    // frame here so the entire negative test fits before the first strip.
+    task dma_bad_packet(input integer words, input integer early_last);
+        integer n;
+        begin
+            axi_write(5'h18, {16'd8, 16'd16});
+            for (n = 0; n < words; n = n + 1) begin
+                @(negedge clk);
+                s_axis_vid_tvalid = 1;
+                s_axis_vid_tdata = n;
+                s_axis_vid_tlast = early_last && (n == words - 1);
+                while (!s_axis_vid_tready) @(negedge clk);
+            end
+            @(negedge clk);
+            s_axis_vid_tvalid = 0;
+            s_axis_vid_tlast = 0;
+            repeat (4) @(posedge clk);
+            check_reg(5'h04, 32'h4, "DMA frame error");
+            if (s_axis_vid_tready !== 1'b0)
+                $fatal(1, "FAIL: malformed packet did not stop input");
+            axi_write(5'h00, 32'h2);
+            repeat (4) @(posedge clk);
+            check_reg(5'h04, 0, "DMA error reset");
+            axi_write(5'h18, {IMG_HEIGHT[15:0], IMG_WIDTH[15:0]});
+            axi_write(5'h00, 32'h1);
+        end
+    endtask
+
+`ifdef OUTPUT_STALLS
+    // The 623-byte base header includes both DQT segments and the SOS.
+    localparam APP1_BYTES = TB_EXIF_ENABLE ? 76 : 0;
+    localparam SCAN_START = 623 + APP1_BYTES + (TB_RESTART_INTERVAL ? 6 : 0);
+    reg [15:0] sink_lfsr = 16'hD035;
+    reg [8:0]  held_beat;
+    reg        holding = 0;
+    integer    stalled_cycles = 0;
+    integer    input_wait_cycles = 0;
+    integer    previous_size = 0;
+    integer    pending_size;
+    integer    sink_frame;
+
+    always @(posedge clk) begin
+        if (rst_n) begin
+            if (holding && (m_axis_jpg_tvalid !== 1'b1 ||
+                            {m_axis_jpg_tlast, m_axis_jpg_tdata} !== held_beat))
+                $fatal(1, "FAIL: JPEG byte or TLAST changed under backpressure");
+            holding <= m_axis_jpg_tvalid && !m_axis_jpg_tready;
+            held_beat <= {m_axis_jpg_tlast, m_axis_jpg_tdata};
+            if (m_axis_jpg_tvalid && !m_axis_jpg_tready)
+                stalled_cycles <= stalled_cycles + 1;
+            if (s_axis_vid_tvalid && !s_axis_vid_tready &&
+                m_axis_jpg_tvalid && !m_axis_jpg_tready)
+                input_wait_cycles <= input_wait_cycles + 1;
+        end
+    end
+
+    // Drive on falling edges. Start with READY low to catch sources that
+    // wait for the receiver before ever asserting VALID.
+    initial begin
+        m_axis_jpg_tready = 0;
+        wait (rst_n);
+        for (sink_frame = 0; sink_frame < TB_NUM_FRAMES; sink_frame = sink_frame + 1) begin
+            @(negedge clk);
+            while (!(m_axis_jpg_tvalid && m_axis_jpg_tlast)) begin
+                if (m_axis_jpg_tvalid &&
+                    (output_byte_cnt == 0 || output_byte_cnt == 42 + APP1_BYTES ||
+                     output_byte_cnt == 111 + APP1_BYTES || output_byte_cnt == SCAN_START)) begin
+                    // SOI, luma/chroma Q-table reads, then a long scan stall
+                    // to fill the packer and the in-flight block buffers.
+                    m_axis_jpg_tready = 0;
+                    if (output_byte_cnt == SCAN_START)
+                        repeat (4096) @(negedge clk);
+                    else
+                        repeat (11) @(negedge clk);
+                    m_axis_jpg_tready = 1;
+                end else begin
+                    sink_lfsr = {sink_lfsr[14:0], sink_lfsr[15] ^ sink_lfsr[13] ^
+                                                   sink_lfsr[12] ^ sink_lfsr[10]};
+                    m_axis_jpg_tready = (output_byte_cnt != 0) && sink_lfsr[0];
+                end
+                @(negedge clk);
+            end
+
+            // Block EOI while reading the previous size. The producer has
+            // already finished its last block, but the sink still lacks D9.
+            m_axis_jpg_tready = 0;
+            pending_size = output_byte_cnt + 1;
+            if (m_axis_jpg_tdata !== 8'hD9 || prev_byte !== 8'hFF ||
+                output_byte_cnt <= SCAN_START)
+                $fatal(1, "FAIL: TLAST is not on the EOI byte");
+            repeat (16) @(negedge clk);
+            check_reg(5'h14, previous_size, "FRAME_SIZE stalled");
+            check_reg(5'h08, sink_frame + 1, "FRAME_CNT stalled");
+            m_axis_jpg_tready = 1;
+            @(posedge clk);
+            check_reg(5'h14, pending_size, "FRAME_SIZE accepted");
+            check_reg(5'h08, sink_frame + 1, "FRAME_CNT accepted");
+            previous_size = pending_size;
+            $display("Backpressure frame %0d: %0d bytes, %0d stalled cycles",
+                     sink_frame, pending_size, stalled_cycles);
+            stalled_cycles = 0;
+            $display("Simultaneous input/output stalls: %0d cycles", input_wait_cycles);
+        end
+    end
+`endif
+
 `ifdef VERIFY_AXI_REGS
     // TinyMjpeg checks each write-channel order, byte enables and stalled
     // responses independently of the normal driver. The watchdog bounds waits.
@@ -611,6 +727,10 @@ module tb_iverilog;
                       "FRAME_DIM <- 21/37");
         end
 
+        if (TB_DMA_INPUT) begin
+            dma_bad_packet(9, 1);    // premature TLAST
+            dma_bad_packet(128, 0);  // final pixel without TLAST
+        end
         repeat(600) @(posedge clk); // Wait for Q-table update
 
         // Feed TB_NUM_FRAMES frames; wait for each JPEG output before next
@@ -657,8 +777,8 @@ module tb_iverilog;
                     end
                     @(negedge clk);
                     s_axis_vid_tvalid = 1;
-                    s_axis_vid_tuser  = (x == 0 && y == 0) ? 1 : 0;
-                    s_axis_vid_tlast  = (x == fw - 1) ? 1 : 0;
+                    s_axis_vid_tuser  = !TB_DMA_INPUT && x == 0 && y == 0;
+                    s_axis_vid_tlast  = (x == fw - 1) && (!TB_DMA_INPUT || y == fh - 1);
                     s_axis_vid_tdata  = vid_data[pixel_idx];
                     pixel_idx = pixel_idx + 1;
                     if (frame_num == 0 && y == fh / 2 && x == 0)
@@ -684,6 +804,11 @@ module tb_iverilog;
         wait(frames_completed == TB_NUM_FRAMES);
         repeat(2000) @(posedge clk);
         wait(!axi_busy);
+        if (TB_DMA_INPUT) begin
+            check_reg(5'h04, 32'h2, "DMA completion");
+            check_reg(5'h08, TB_NUM_FRAMES, "DMA frame count");
+            check_reg(5'h14, output_byte_cnt, "DMA frame length");
+        end
 
         // ====================================================================
         // Validation

@@ -53,6 +53,7 @@ module quantizer #(
     output reg         out_sob,
 
     // Q-table read port (for JFIF writer to read current Q values)
+    input  wire        qt_rd_en,
     input  wire [5:0]  qt_rd_addr,
     input  wire        qt_rd_is_chroma,
     output reg  [7:0]  qt_rd_data,
@@ -556,10 +557,12 @@ endgenerate
     // Q-table read port (for JFIF writer)
     // ========================================================================
     always @(posedge clk) begin
-        if (qt_rd_is_chroma)
-            qt_rd_data <= qtable_chroma[qt_rd_addr];
-        else
-            qt_rd_data <= qtable_luma[qt_rd_addr];
+        if (qt_rd_en) begin
+            if (qt_rd_is_chroma)
+                qt_rd_data <= qtable_chroma[qt_rd_addr];
+            else
+                qt_rd_data <= qtable_luma[qt_rd_addr];
+        end
     end
 
     // ========================================================================

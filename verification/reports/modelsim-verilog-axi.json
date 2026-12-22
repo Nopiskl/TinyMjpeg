@@ -1,0 +1,101 @@
+{
+  "project": "TinyMjpeg",
+  "simulator": "modelsim",
+  "language": "verilog",
+  "suite": "axi",
+  "started_utc": "2026-12-20T19:28:18.403008+00:00",
+  "cases": [
+    {
+      "case": "tb_axis_frame_adapter",
+      "status": "PASS",
+      "artifacts": "tb_axis_frame_adapter"
+    },
+    {
+      "case": "axi_full",
+      "status": "PASS",
+      "artifacts": "axi_full",
+      "options": [
+        "--dma-input",
+        "--output-stalls",
+        "--dims",
+        "128x24,64x8,256x16",
+        "--dims-early",
+        "--quality",
+        "95",
+        "--gaps",
+        "--restart",
+        "2",
+        "--quality2",
+        "50",
+        "--exif"
+      ],
+      "frames": [
+        {
+          "bytes": 3026,
+          "sha256": "a2dc02e332c829effdc432df6469e698c5ab4d364e4a59d88eb31dea6be59552"
+        },
+        {
+          "bytes": 829,
+          "sha256": "5ca124ea231e384e6fcf7821622c81acac24827d572aef5b0f9eb9d769594cc0"
+        },
+        {
+          "bytes": 1745,
+          "sha256": "d881647439778fc53f61920cec0f70de60cbfa8a4d7188ac9ef95f935f7f2278"
+        }
+      ]
+    },
+    {
+      "case": "axi_lite",
+      "status": "PASS",
+      "artifacts": "axi_lite",
+      "options": [
+        "--dma-input",
+        "--output-stalls",
+        "--dims",
+        "128x24,64x8,256x16",
+        "--dims-early",
+        "--quality",
+        "95",
+        "--gaps",
+        "--restart",
+        "2",
+        "--lite",
+        "--huff-banks",
+        "2"
+      ],
+      "frames": [
+        {
+          "bytes": 2950,
+          "sha256": "4f07efef21314a9a2306f71eb689ee4ebf2b3e572dd4e1095cb9e9a7ba6f3390"
+        },
+        {
+          "bytes": 1050,
+          "sha256": "ca3c99986a19db719025b1f6940d1aecb158ff18f80ea2409cf9200ac67431a1"
+        },
+        {
+          "bytes": 4143,
+          "sha256": "d798d803c98ae93848bfaf2da54cb4aae8c13d20634709076282cd2802ca02aa"
+        }
+      ]
+    }
+  ],
+  "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
+  "rtl_sha256": {
+    "rtl/verilog/bram_sdp.v": "7fcf99b60a4a9afdf92816e0e1cab85bbaf41438107fdb483ab8d981efaed32d",
+    "rtl/verilog/dct_1d.v": "9535f72a767856b5d14a86f3ab5ce32f50513f1cf6946fb6625ad6009ab6bd9e",
+    "rtl/verilog/dct_2d.v": "69264eafa81baa42fa03706f43a5e78f811950b0f2614159d9be4b50af56e69a",
+    "rtl/verilog/input_buffer.v": "dcb8768a9eb0e5e22b81c06d946d5673a3eb37da9c4b0a9614de8ddb811eed97",
+    "rtl/verilog/quantizer.v": "fb89dd16a0b49961fcdd0fa0db5cdcb28fda799288af366e3bf66a9ba8316692",
+    "rtl/verilog/huffman_encoder.v": "62f17a9984142742f44c3d885a7853eb1a2b2c65aefaf8263528ad9f09322155",
+    "rtl/verilog/bitstream_packer.v": "2d286b628b392d13c3d876cf93bbf301a4b5629c62f676b5d254ffadee64644c",
+    "rtl/verilog/jfif_writer.v": "17f73850efe652333bec0d912a017093525f52a758554c9894d9081f9a0106b2",
+    "rtl/verilog/axi4_lite_regs.v": "f65542793fe7d4abbd88123e743728a43bd73df986a046c853f1fe1366c462fd",
+    "rtl/verilog/rgb_to_ycbcr.v": "cffbacbfb2749e3187f32a7f426f6e169e917ba7767ec276c137a6b9ff87744a",
+    "rtl/verilog/axis_frame_adapter.v": "483f9d252331e3110aa8b16c3adf709b07bb09154fc20627e77d5d7962d8d858",
+    "rtl/verilog/mjpegzero_enc_top.v": "2082b93b5ce606b96c78a9a37532698c8644556e0674e73db3b4040745b71187"
+  },
+  "passed": 3,
+  "failed": 0,
+  "source_report": "build/modelsim/verilog/20261221_032818_402030/report.json",
+  "artifact_root": "build/modelsim/verilog/20261221_032818_402030"
+}

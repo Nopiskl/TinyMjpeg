@@ -7,7 +7,7 @@
 // ============================================================================
 // Register map (5-bit address, 8 registers):
 //   0x00: CTRL       [0]=enable, [1]=soft_reset
-//   0x04: STATUS     [0]=busy, [1]=frame_done (W1C)
+//   0x04: STATUS     [0]=busy, [1]=frame_done (W1C), [2]=DMA frame error
 //   0x08: FRAME_CNT  (RO) completed frame count
 //   0x0C: QUALITY    [6:0]=quality factor (1-100, runtime reset 95)
 //                    Lite mode reads LITE_QUALITY and ignores writes
@@ -63,6 +63,7 @@ module axi4_lite_regs #(
 
     // Status inputs
     input  wire        sts_busy,
+    input  wire        sts_frame_error,
     input  wire        sts_frame_done_pulse,
     input  wire [31:0] sts_frame_cnt,
     input  wire [31:0] sts_frame_size
@@ -165,6 +166,7 @@ module axi4_lite_regs #(
 
             // Update status from hardware
             reg_status[0] <= sts_busy;
+            reg_status[2] <= sts_frame_error;
             if (sts_frame_done_pulse)
                 reg_status[1] <= 1'b1;
 

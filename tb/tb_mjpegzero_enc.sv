@@ -83,7 +83,7 @@ module tb_mjpegzero_enc;
     reg         s_axis_vid_tlast;
     reg         s_axis_vid_tuser;
 
-    // JPEG output (no backpressure)
+    // Always-ready sink for whole-frame timing measurements
     wire        m_axis_jpg_tvalid;
     wire [7:0]  m_axis_jpg_tdata;
     wire        m_axis_jpg_tlast;
@@ -136,6 +136,7 @@ module tb_mjpegzero_enc;
         .s_axis_vid_tlast  (s_axis_vid_tlast),
         .s_axis_vid_tuser  (s_axis_vid_tuser),
         .m_axis_jpg_tvalid (m_axis_jpg_tvalid),
+        .m_axis_jpg_tready (1'b1),
         .m_axis_jpg_tdata  (m_axis_jpg_tdata),
         .m_axis_jpg_tlast  (m_axis_jpg_tlast),
         .s_axi_awaddr      (s_axi_awaddr),

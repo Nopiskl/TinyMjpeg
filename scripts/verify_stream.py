@@ -28,6 +28,9 @@ Optional stress knobs:
                  must stall, not drop pixels)
   --restart N    restart interval in MCUs (use enough MCUs to wrap RST7->RST0)
   --gaps         random input valid gaps
+  --output-stalls  stall header, scan and EOI, compare with an always-ready run
+                   (SystemVerilog bench on Icarus or ModelSim)
+  --dma-input    supply one YUYV packet per frame, compare with video input
   --huff-banks N HUFF_BANKS=2/4/8 (default 4, the core default)
   --rgb          RGB_INPUT=1 (24-bit RGB stream through rgb_to_ycbcr)
   --exif         EXIF_ENABLE=1 (every frame must carry the APP1/Exif segment)
@@ -297,7 +300,7 @@ def decode(data):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-def run_sv(args, build, backend):
+def run_sv(args, build, backend, *, output_stalls=False, dma_input=False):
     """Run the same streaming bench with Icarus or ModelSim."""
     defines = {
         'STREAM': 1, 'NUM_FRAMES': args.frames,
@@ -314,6 +317,10 @@ def run_sv(args, build, backend):
         defines['RESTART_INTERVAL'] = args.restart
     if args.gaps:
         defines['RANDOM_GAPS'] = 1
+    if output_stalls:
+        defines['OUTPUT_STALLS'] = 1
+    if dma_input:
+        defines['DMA_INPUT'] = 1
     if args.toggle_enable:
         defines['TOGGLE_ENABLE'] = 1
     if args.rgb:
@@ -338,7 +345,7 @@ def run_sv(args, build, backend):
         print(exc)
         return False
     for line in out.splitlines():
-        if 'complete' in line or 'Mid-frame' in line:
+        if 'complete' in line or 'Mid-frame' in line or 'Backpressure frame' in line:
             print('  ' + line)
     return True
 
@@ -408,6 +415,10 @@ def main():
     ap.add_argument('--quality2', type=int, default=None)
     ap.add_argument('--restart', type=int, default=0)
     ap.add_argument('--gaps', action='store_true')
+    ap.add_argument('--output-stalls', action='store_true',
+                    help='Exercise JPEG backpressure and compare against an always-ready sink')
+    ap.add_argument('--dma-input', action='store_true',
+                    help='Send one YUYV packet per frame and compare with direct video')
     ap.add_argument('--toggle-enable', action='store_true')
     ap.add_argument('--huff-banks', type=int, default=4)
     ap.add_argument('--rgb', action='store_true')
@@ -427,6 +438,10 @@ def main():
                     help='also run the iverilog testbench; frames must be byte-identical')
     ap.add_argument('--build-dir', help='fresh directory for this run')
     args = ap.parse_args()
+    if (args.output_stalls or args.dma_input) and args.sim.startswith('cocotb-'):
+        ap.error('--output-stalls and --dma-input require the ModelSim or Icarus SystemVerilog bench')
+    if args.dma_input and args.rgb:
+        ap.error('--dma-input requires 16-bit YUYV')
     if args.frames < 1 or not 1 <= args.quality <= 100 or args.huff_banks not in (2, 4, 8):
         ap.error('expected positive frames, quality 1..100, Huffman banks 2, 4 or 8')
     if args.quality2 is not None and not 0 <= args.quality2 <= 127:
@@ -465,6 +480,8 @@ def main():
            + (f"_q2-{args.quality2}" if args.quality2 is not None else '')
            + (f"_rst{args.restart}" if args.restart else '')
            + ('_gaps' if args.gaps else '') + ('_en' if args.toggle_enable else '')
+           + ('_stalls' if args.output_stalls else '')
+           + ('_dma' if args.dma_input else '')
            + (f"_hb{args.huff_banks}" if args.huff_banks != 4 else '')
            + ('_rgb' if args.rgb else '') + ('_exif' if args.exif else '')
            + (('_d' + '-'.join(f'{w}x{h}' for w, h in sizes)
@@ -512,7 +529,7 @@ def main():
             exp_q.append(clamp(args.quality2))
 
     if args.sim == 'iverilog' or args.sim.startswith('modelsim-'):
-        ok = run_sv(args, build, args.sim)
+        ok = run_sv(args, build, args.sim, output_stalls=args.output_stalls, dma_input=args.dma_input)
     else:
         ok = run_cocotb(args, build, args.sim.split('-')[1])
     if not ok:
@@ -582,26 +599,31 @@ def main():
               + ('' if not errs else '  <- ' + '; '.join(errs)))
         all_ok &= not errs
 
+    comparisons = []
+    if args.dma_input:
+        comparisons.append(('direct_video', args.sim))
+    elif args.output_stalls:
+        comparisons.append(('always_ready', args.sim))
     if args.xcheck and args.sim != 'iverilog':
-        # The encoder output does not depend on input timing, so the other
-        # simulator's frames must match byte for byte.
-        xbuild = os.path.join(build, 'xcheck_iverilog')
+        comparisons.append(('xcheck_iverilog', 'iverilog'))
+    for name, backend in comparisons:
+        xbuild = os.path.join(build, name)
         os.makedirs(os.path.join(xbuild, 'test_vectors'), exist_ok=True)
         for f in ('stream.hex', 'dims.hex'):
             shutil.copy2(os.path.join(build, 'test_vectors', f),
                          os.path.join(xbuild, 'test_vectors', f))
-        print('  cross-check: iverilog testbench ...')
-        if not run_sv(args, xbuild, 'iverilog'):
-            print('  cross-check: FAIL (iverilog simulation)')
+        print(f'  cross-check: {name} ({backend}) ...')
+        if not run_sv(args, xbuild, backend):
+            print(f'  cross-check: FAIL ({name} simulation)')
             all_ok = False
         else:
             for k in range(args.frames):
                 a = os.path.join(build, f'sim_output_f{k}.jpg')
                 b = os.path.join(xbuild, f'sim_output_f{k}.jpg')
                 same = (os.path.exists(a) and os.path.exists(b)
-                        and open(a, 'rb').read() == open(b, 'rb').read())
+                        and Path(a).read_bytes() == Path(b).read_bytes())
                 print(f"  cross-check frame {k}: {'IDENTICAL' if same else 'DIFFER'} "
-                      f'({args.sim} vs iverilog)')
+                      f'({args.sim} vs {name})')
                 all_ok &= same
 
     print(f"RESULT: {'PASS' if all_ok else 'FAIL'}")

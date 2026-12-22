@@ -23,6 +23,7 @@ entity jfif_writer is
         -- Frame dimensions for the SOF0 segment (stable from frame_start to EOI)
         img_width        : in  std_logic_vector(15 downto 0);
         img_height       : in  std_logic_vector(15 downto 0);
+        qt_rd_en         : out std_logic;
         qt_rd_addr       : out std_logic_vector(5 downto 0);
         qt_rd_is_chroma  : out std_logic;
         qt_rd_data       : in  std_logic_vector(7 downto 0);
@@ -31,6 +32,7 @@ entity jfif_writer is
         scan_last        : in  std_logic;
         scan_ready       : out std_logic;
         m_axis_tvalid    : out std_logic;
+        m_axis_tready    : in  std_logic;
         m_axis_tdata     : out std_logic_vector(7 downto 0);
         m_axis_tlast     : out std_logic;
         headers_done     : out std_logic
@@ -256,7 +258,14 @@ architecture rtl of jfif_writer is
     constant LITE_HEADER_ROM : lite_header_rom_t := lite_header_init;
     constant APP1_ROM        : app1_rom_t := app1_rom_init;
 
+    signal valid_r     : std_logic;
+    signal output_free : std_logic;
 begin
+    -- Hold the registered output and synchronous Q-table response together.
+    m_axis_tvalid <= valid_r;
+    output_free <= not valid_r or m_axis_tready;
+    qt_rd_en <= output_free;
+
     g_lite_header : if LITE_MODE /= 0 generate
         type lite_state_t is (SL_IDLE, SL_HDR_PRE, SL_DRI, SL_HDR_POST,
                               SL_SCAN_DATA, SL_EOI_0, SL_EOI_1, SL_DONE,
@@ -264,7 +273,7 @@ begin
         signal lite_state : lite_state_t := SL_IDLE;
         signal lite_idx   : unsigned(9 downto 0) := (others => '0');
     begin
-        scan_ready <= '1' when lite_state = SL_SCAN_DATA else '0';
+        scan_ready <= output_free when lite_state = SL_SCAN_DATA else '0';
         headers_done <= '1' when lite_state = SL_SCAN_DATA or lite_state = SL_EOI_0 or
                                   lite_state = SL_EOI_1 or lite_state = SL_DONE else '0';
 
@@ -275,19 +284,19 @@ begin
                 if rst_n = '0' then
                     lite_state <= SL_IDLE;
                     lite_idx <= (others => '0');
-                    m_axis_tvalid <= '0';
+                    valid_r <= '0';
                     m_axis_tdata <= (others => '0');
                     m_axis_tlast <= '0';
                     qt_rd_addr <= (others => '0');
                     qt_rd_is_chroma <= '0';
-                else
+                elsif output_free = '1' then
                     idx := to_integer(lite_idx);
                     qt_rd_addr <= (others => '0');
                     qt_rd_is_chroma <= '0';
 
                     case lite_state is
                         when SL_IDLE =>
-                            m_axis_tvalid <= '0';
+                            valid_r <= '0';
                             m_axis_tlast <= '0';
                             if frame_start = '1' then
                                 lite_state <= SL_HDR_PRE;
@@ -295,7 +304,7 @@ begin
                             end if;
 
                         when SL_HDR_PRE =>
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             case idx is
                                 when 163 => m_axis_tdata <= img_height(15 downto 8);
                                 when 164 => m_axis_tdata <= img_height(7 downto 0);
@@ -319,7 +328,7 @@ begin
                             end if;
 
                         when SL_APP1 =>
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= APP1_ROM(idx);
                             if lite_idx = 75 then
                                 lite_state <= SL_HDR_PRE;
@@ -329,7 +338,7 @@ begin
                             end if;
 
                         when SL_DRI =>
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             case idx is
                                 when 0 => m_axis_tdata <= x"FF";
                                 when 1 => m_axis_tdata <= x"DD";
@@ -347,7 +356,7 @@ begin
                             end if;
 
                         when SL_HDR_POST =>
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= LITE_HEADER_ROM(idx);
                             if lite_idx = 622 then
                                 lite_state <= SL_SCAN_DATA;
@@ -358,28 +367,28 @@ begin
 
                         when SL_SCAN_DATA =>
                             if scan_valid = '1' and scan_last = '1' then
-                                m_axis_tvalid <= '0';
+                                valid_r <= '0';
                                 lite_state <= SL_EOI_0;
                             else
-                                m_axis_tvalid <= scan_valid;
+                                valid_r <= scan_valid;
                                 m_axis_tdata <= scan_data;
                                 m_axis_tlast <= '0';
                             end if;
 
                         when SL_EOI_0 =>
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= x"FF";
                             m_axis_tlast <= '0';
                             lite_state <= SL_EOI_1;
 
                         when SL_EOI_1 =>
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= x"D9";
                             m_axis_tlast <= '1';
                             lite_state <= SL_DONE;
 
                         when SL_DONE =>
-                            m_axis_tvalid <= '0';
+                            valid_r <= '0';
                             m_axis_tlast <= '0';
                             lite_state <= SL_IDLE;
                     end case;
@@ -390,7 +399,7 @@ begin
 
     g_full_header : if LITE_MODE = 0 generate
     begin
-    scan_ready <= '1' when state = S_SCAN_DATA else '0';
+    scan_ready <= output_free when state = S_SCAN_DATA else '0';
     headers_done <= '1' when state = S_SCAN_DATA or state = S_EOI_0 or state = S_EOI_1 or state = S_DONE else '0';
 
     process (clk)
@@ -400,17 +409,17 @@ begin
             if rst_n = '0' then
                 state <= S_IDLE;
                 seg_idx <= (others => '0');
-                m_axis_tvalid <= '0';
+                valid_r <= '0';
                 m_axis_tdata <= (others => '0');
                 m_axis_tlast <= '0';
                 qt_rd_addr <= (others => '0');
                 qt_rd_is_chroma <= '0';
                 qt_data_valid <= '0';
-            else
+            elsif output_free = '1' then
                 idx := to_integer(seg_idx);
                 case state is
                     when S_IDLE =>
-                        m_axis_tvalid <= '0';
+                        valid_r <= '0';
                         m_axis_tlast <= '0';
                         qt_data_valid <= '0';
                         if frame_start = '1' then
@@ -419,7 +428,7 @@ begin
                         end if;
 
                     when S_SOI_APP0 =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         m_axis_tdata <= b(SOI_APP0_ROM(idx));
                         if seg_idx = 19 then
                             seg_idx <= (others => '0');
@@ -429,7 +438,7 @@ begin
                         end if;
 
                     when S_APP1 =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         m_axis_tdata <= app1_byte(idx);
                         if seg_idx = 75 then
                             state <= S_DQT_L_HDR;
@@ -439,7 +448,7 @@ begin
                         end if;
 
                     when S_DQT_L_HDR =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         case idx is
                             when 0 => m_axis_tdata <= x"FF";
                             when 1 => m_axis_tdata <= x"DB";
@@ -460,15 +469,15 @@ begin
 
                     when S_DQT_L_DATA =>
                         if LITE_MODE /= 0 then
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= lite_q('0', idx);
                             if seg_idx = 63 then state <= S_DQT_C_HDR; seg_idx <= (others => '0'); else seg_idx <= seg_idx + 1; end if;
                         elsif qt_data_valid = '0' then
-                            m_axis_tvalid <= '0';
+                            valid_r <= '0';
                             qt_data_valid <= '1';
                             if seg_idx < 63 then qt_rd_addr <= std_logic_vector(to_unsigned(ZIGZAG_ORDER(idx + 1), 6)); end if;
                         else
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= qt_rd_data;
                             if seg_idx = 63 then
                                 state <= S_DQT_C_HDR; seg_idx <= (others => '0'); qt_data_valid <= '0';
@@ -479,7 +488,7 @@ begin
                         end if;
 
                     when S_DQT_C_HDR =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         case idx is
                             when 0 => m_axis_tdata <= x"FF";
                             when 1 => m_axis_tdata <= x"DB";
@@ -500,15 +509,15 @@ begin
 
                     when S_DQT_C_DATA =>
                         if LITE_MODE /= 0 then
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= lite_q('1', idx);
                             if seg_idx = 63 then state <= S_SOF0; seg_idx <= (others => '0'); else seg_idx <= seg_idx + 1; end if;
                         elsif qt_data_valid = '0' then
-                            m_axis_tvalid <= '0';
+                            valid_r <= '0';
                             qt_data_valid <= '1';
                             if seg_idx < 63 then qt_rd_addr <= std_logic_vector(to_unsigned(ZIGZAG_ORDER(idx + 1), 6)); end if;
                         else
-                            m_axis_tvalid <= '1';
+                            valid_r <= '1';
                             m_axis_tdata <= qt_rd_data;
                             if seg_idx = 63 then
                                 state <= S_SOF0; seg_idx <= (others => '0'); qt_data_valid <= '0';
@@ -519,7 +528,7 @@ begin
                         end if;
 
                     when S_SOF0 =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         case idx is
                             when 0 => m_axis_tdata <= x"FF";
                             when 1 => m_axis_tdata <= x"C0";
@@ -549,7 +558,7 @@ begin
                         end if;
 
                     when S_DRI =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         case idx is
                             when 0 => m_axis_tdata <= x"FF";
                             when 1 => m_axis_tdata <= x"DD";
@@ -562,39 +571,39 @@ begin
                         if seg_idx = 5 then state <= S_DHT; seg_idx <= (others => '0'); else seg_idx <= seg_idx + 1; end if;
 
                     when S_DHT =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         m_axis_tdata <= b(DHT_ROM(idx));
                         if seg_idx = 431 then state <= S_SOS; seg_idx <= (others => '0'); else seg_idx <= seg_idx + 1; end if;
 
                     when S_SOS =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         m_axis_tdata <= b(SOS_ROM(idx));
                         if seg_idx = 13 then state <= S_SCAN_DATA; seg_idx <= (others => '0'); else seg_idx <= seg_idx + 1; end if;
 
                     when S_SCAN_DATA =>
                         if scan_valid = '1' and scan_last = '1' then
-                            m_axis_tvalid <= '0';
+                            valid_r <= '0';
                             state <= S_EOI_0;
                         else
-                            m_axis_tvalid <= scan_valid;
+                            valid_r <= scan_valid;
                             m_axis_tdata <= scan_data;
                             m_axis_tlast <= '0';
                         end if;
 
                     when S_EOI_0 =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         m_axis_tdata <= x"FF";
                         m_axis_tlast <= '0';
                         state <= S_EOI_1;
 
                     when S_EOI_1 =>
-                        m_axis_tvalid <= '1';
+                        valid_r <= '1';
                         m_axis_tdata <= x"D9";
                         m_axis_tlast <= '1';
                         state <= S_DONE;
 
                     when S_DONE =>
-                        m_axis_tvalid <= '0';
+                        valid_r <= '0';
                         m_axis_tlast <= '0';
                         state <= S_IDLE;
                 end case;

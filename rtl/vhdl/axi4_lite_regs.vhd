@@ -44,6 +44,7 @@ entity axi4_lite_regs is
         ctrl_height           : out std_logic_vector(15 downto 0);
 
         sts_busy             : in std_logic;
+        sts_frame_error      : in std_logic;
         sts_frame_done_pulse : in std_logic;
         sts_frame_cnt        : in std_logic_vector(31 downto 0);
         sts_frame_size       : in std_logic_vector(31 downto 0)
@@ -163,6 +164,7 @@ begin
 
                 -- Update status from hardware
                 reg_status(0) <= sts_busy;
+                reg_status(2) <= sts_frame_error;
                 if sts_frame_done_pulse = '1' then
                     reg_status(1) <= '1';
                 end if;

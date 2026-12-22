@@ -27,6 +27,7 @@ entity quantizer is
         out_sof   : out std_logic;
         out_sob   : out std_logic;
 
+        qt_rd_en        : in  std_logic;
         qt_rd_addr      : in  std_logic_vector(5 downto 0);
         qt_rd_is_chroma : in  std_logic;
         qt_rd_data      : out std_logic_vector(7 downto 0);
@@ -309,10 +310,12 @@ begin
     process (clk)
     begin
         if rising_edge(clk) then
-            if qt_rd_is_chroma = '1' then
-                qt_rd_data <= std_logic_vector(qtable_chroma(to_integer(unsigned(qt_rd_addr))));
-            else
-                qt_rd_data <= std_logic_vector(qtable_luma(to_integer(unsigned(qt_rd_addr))));
+            if qt_rd_en = '1' then
+                if qt_rd_is_chroma = '1' then
+                    qt_rd_data <= std_logic_vector(qtable_chroma(to_integer(unsigned(qt_rd_addr))));
+                else
+                    qt_rd_data <= std_logic_vector(qtable_luma(to_integer(unsigned(qt_rd_addr))));
+                end if;
             end if;
         end if;
     end process;

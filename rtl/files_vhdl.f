@@ -9,4 +9,5 @@ rtl/vhdl/huffman_encoder.vhd
 rtl/vhdl/bitstream_packer.vhd
 rtl/vhdl/rgb_to_ycbcr.vhd
 rtl/vhdl/jfif_writer.vhd
+rtl/vhdl/axis_frame_adapter.vhd
 rtl/vhdl/mjpegzero_enc_top.vhd

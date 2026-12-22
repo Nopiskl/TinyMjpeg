@@ -29,13 +29,14 @@ PY_DIR = REPO / "scripts"
 V_SOURCES = [RTL / f for f in (
     "bram_sdp.v", "dct_1d.v", "dct_2d.v", "input_buffer.v", "quantizer.v",
     "huffman_encoder.v", "bitstream_packer.v",
-    "jfif_writer.v", "axi4_lite_regs.v", "rgb_to_ycbcr.v", "mjpegzero_enc_top.v",
+    "jfif_writer.v", "axi4_lite_regs.v", "rgb_to_ycbcr.v",
+    "axis_frame_adapter.v", "mjpegzero_enc_top.v",
 )]
 VHDL_SOURCES = [VHDL / f for f in (
     "mjpegzero_pkg.vhd", "axi4_lite_regs.vhd", "bram_sdp.vhd", "input_buffer.vhd",
     "dct_1d.vhd", "dct_2d.vhd", "quantizer.vhd", "huffman_encoder.vhd",
     "bitstream_packer.vhd", "rgb_to_ycbcr.vhd",
-    "jfif_writer.vhd", "mjpegzero_enc_top.vhd",
+    "jfif_writer.vhd", "axis_frame_adapter.vhd", "mjpegzero_enc_top.vhd",
 )]
 
 

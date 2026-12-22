@@ -30,7 +30,8 @@ entity mjpegzero_enc_top is
         EXIF_Y_RES    : natural := 72;
         EXIF_RES_UNIT : natural := 2;
         RGB_INPUT     : natural := 0;
-        HUFF_BANKS    : natural := 4      -- 2, 4 or 8; 4 sustains full DCT rate
+        HUFF_BANKS    : natural := 4;     -- 2, 4 or 8; 4 sustains full DCT rate
+        DMA_INPUT     : natural := 0      -- 1 = one 16-bit YUYV packet per frame
     );
     port (
         clk   : in  std_logic;
@@ -44,6 +45,7 @@ entity mjpegzero_enc_top is
         s_axis_vid_tuser  : in  std_logic;
 
         m_axis_jpg_tvalid : out std_logic;
+        m_axis_jpg_tready : in  std_logic;
         m_axis_jpg_tdata  : out std_logic_vector(7 downto 0);
         m_axis_jpg_tlast  : out std_logic;
 
@@ -93,7 +95,8 @@ architecture rtl of mjpegzero_enc_top is
             ctrl_restart_interval : out std_logic_vector(15 downto 0);
             ctrl_width : out std_logic_vector(15 downto 0);
             ctrl_height : out std_logic_vector(15 downto 0);
-            sts_busy : in std_logic; sts_frame_done_pulse : in std_logic;
+            sts_busy : in std_logic; sts_frame_error : in std_logic;
+            sts_frame_done_pulse : in std_logic;
             sts_frame_cnt : in std_logic_vector(31 downto 0);
             sts_frame_size : in std_logic_vector(31 downto 0)
         );
@@ -138,6 +141,7 @@ architecture rtl of mjpegzero_enc_top is
             in_sof : in std_logic; in_sob : in std_logic;
             out_valid : out std_logic; out_data : out std_logic_vector(15 downto 0);
             out_sof : out std_logic; out_sob : out std_logic;
+            qt_rd_en : in std_logic;
             qt_rd_addr : in std_logic_vector(5 downto 0);
             qt_rd_is_chroma : in std_logic; qt_rd_data : out std_logic_vector(7 downto 0);
             tables_busy : out std_logic
@@ -183,12 +187,14 @@ architecture rtl of mjpegzero_enc_top is
             restart_interval : in std_logic_vector(15 downto 0);
             img_width : in std_logic_vector(15 downto 0);
             img_height : in std_logic_vector(15 downto 0);
+            qt_rd_en : out std_logic;
             qt_rd_addr : out std_logic_vector(5 downto 0);
             qt_rd_is_chroma : out std_logic;
             qt_rd_data : in std_logic_vector(7 downto 0);
             scan_valid : in std_logic; scan_data : in std_logic_vector(7 downto 0);
             scan_last : in std_logic; scan_ready : out std_logic;
-            m_axis_tvalid : out std_logic; m_axis_tdata : out std_logic_vector(7 downto 0);
+            m_axis_tvalid : out std_logic; m_axis_tready : in std_logic;
+            m_axis_tdata : out std_logic_vector(7 downto 0);
             m_axis_tlast : out std_logic; headers_done : out std_logic
         );
     end component;
@@ -229,6 +235,7 @@ architecture rtl of mjpegzero_enc_top is
     signal ctrl_width : std_logic_vector(15 downto 0);
     signal ctrl_height : std_logic_vector(15 downto 0);
     signal sts_busy : std_logic;
+    signal sts_frame_error : std_logic;
     signal sts_frame_done_pulse : std_logic;
     signal frame_cnt : unsigned(31 downto 0) := (others => '0');
     signal rst_int_n : std_logic;
@@ -269,6 +276,7 @@ architecture rtl of mjpegzero_enc_top is
     signal bs_out_ready : std_logic;
     signal bs_byte_count_unused : std_logic_vector(31 downto 0);
 
+    signal qt_rd_en : std_logic;
     signal qt_rd_addr : std_logic_vector(5 downto 0);
     signal qt_rd_is_chroma : std_logic;
     signal qt_rd_data : std_logic_vector(7 downto 0);
@@ -336,6 +344,8 @@ architecture rtl of mjpegzero_enc_top is
 
 begin
 
+    assert DMA_INPUT = 0 or RGB_INPUT = 0
+        report "DMA_INPUT requires 16-bit YUYV" severity failure;
     assert IMG_WIDTH > 0 and IMG_HEIGHT > 0
         report "IMG_WIDTH and IMG_HEIGHT must be positive" severity failure;
     assert (IMG_WIDTH mod 16) = 0 and (MAX_W mod 16) = 0
@@ -396,7 +406,7 @@ begin
             if rst_int_n = '0' then
                 jpg_byte_cnt <= (others => '0');
                 last_frame_size <= (others => '0');
-            elsif m_axis_jpg_tvalid_i = '1' then
+            elsif m_axis_jpg_tvalid_i = '1' and m_axis_jpg_tready = '1' then
                 if m_axis_jpg_tlast_i = '1' then
                     last_frame_size <= jpg_byte_cnt + 1;
                     jpg_byte_cnt <= (others => '0');
@@ -609,6 +619,7 @@ begin
         ibuf_cfg_width  <= sof_width;
         ibuf_cfg_height <= sof_height;
 
+        sts_frame_error <= '0';
         u_rgb2yuv : rgb_to_ycbcr
             port map (
                 clk => clk, rst_n => rst_int_n,
@@ -627,11 +638,26 @@ begin
 
     g_yuyv_input : if RGB_INPUT = 0 generate
     begin
-        vid_tready_i <= vid_yuyv_tready;
         vid_yuyv_tdata <= s_axis_vid_tdata(15 downto 0);
-        vid_yuyv_tvalid <= s_axis_vid_tvalid_gated;
-        vid_yuyv_tlast <= s_axis_vid_tlast;
-        vid_yuyv_tuser <= s_axis_vid_tuser;
+        g_dma : if DMA_INPUT /= 0 generate
+            u_adapter : entity work.axis_frame_adapter
+                port map (
+                    clk => clk, rst_n => rst_int_n,
+                    cfg_width => ctrl_width, cfg_height => ctrl_height,
+                    packet_valid => s_axis_vid_tvalid_gated, packet_ready => vid_tready_i,
+                    packet_last => s_axis_vid_tlast,
+                    video_valid => vid_yuyv_tvalid, video_ready => vid_yuyv_tready,
+                    video_sof => vid_yuyv_tuser, video_eol => vid_yuyv_tlast,
+                    frame_error => sts_frame_error
+                );
+        end generate;
+        g_video : if DMA_INPUT = 0 generate
+            sts_frame_error <= '0';
+            vid_tready_i <= vid_yuyv_tready;
+            vid_yuyv_tvalid <= s_axis_vid_tvalid_gated;
+            vid_yuyv_tlast <= s_axis_vid_tlast;
+            vid_yuyv_tuser <= s_axis_vid_tuser;
+        end generate;
         -- The input buffer sees the external start-of-frame handshake itself,
         -- so it takes the live size.
         ibuf_cfg_width  <= ctrl_width;
@@ -657,7 +683,7 @@ begin
             ctrl_soft_reset => ctrl_soft_reset, ctrl_quality => ctrl_quality,
             ctrl_restart_interval => ctrl_restart_interval,
             ctrl_width => ctrl_width, ctrl_height => ctrl_height, sts_busy => sts_busy,
-            sts_frame_done_pulse => sts_frame_done_pulse,
+            sts_frame_error => sts_frame_error, sts_frame_done_pulse => sts_frame_done_pulse,
             sts_frame_cnt => frame_cnt_slv,
             sts_frame_size => last_frame_size_slv
         );
@@ -693,7 +719,7 @@ begin
             in_data => dct_out_data, in_sof => dct_out_sof,
             in_sob => dct_out_sof, out_valid => quant_out_valid,
             out_data => quant_out_data, out_sof => quant_out_sof_unused,
-            out_sob => quant_out_sob, qt_rd_addr => qt_rd_addr,
+            out_sob => quant_out_sob, qt_rd_en => qt_rd_en, qt_rd_addr => qt_rd_addr,
             qt_rd_is_chroma => qt_rd_is_chroma, qt_rd_data => qt_rd_data,
             tables_busy => q_tables_busy
         );
@@ -742,11 +768,13 @@ begin
             frame_start => frame_start_pulse, frame_done => frame_done_pulse,
             restart_interval => frame_restart,
             img_width => frame_w_slv, img_height => frame_h_slv,
-            qt_rd_addr => qt_rd_addr, qt_rd_is_chroma => qt_rd_is_chroma,
+            qt_rd_en => qt_rd_en, qt_rd_addr => qt_rd_addr,
+            qt_rd_is_chroma => qt_rd_is_chroma,
             qt_rd_data => qt_rd_data, scan_valid => bs_out_valid,
             scan_data => bs_out_data, scan_last => bs_out_last,
             scan_ready => bs_out_ready, m_axis_tvalid => m_axis_jpg_tvalid_i,
-            m_axis_tdata => m_axis_jpg_tdata, m_axis_tlast => m_axis_jpg_tlast_i,
+            m_axis_tready => m_axis_jpg_tready, m_axis_tdata => m_axis_jpg_tdata,
+            m_axis_tlast => m_axis_jpg_tlast_i,
             headers_done => jfif_headers_done
         );
 
