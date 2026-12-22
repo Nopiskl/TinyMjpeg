@@ -44,12 +44,25 @@
       "failed": 0,
       "report": "reports/portability-smoke.json",
       "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020"
+    },
+    "verilog_axi": {
+      "passed": 3,
+      "failed": 0,
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
+      "report": "reports/modelsim-verilog-axi.json"
+    },
+    "vhdl_axi": {
+      "passed": 3,
+      "failed": 0,
+      "tool_version": "Model Technology ModelSim SE-64 vsim 2020.4 Simulator 2020.10 Oct 13 2020",
+      "report": "reports/modelsim-vhdl-axi.json"
     }
   },
   "cross_language_byte_identical_frames": {
     "all": 35,
     "720p": 2,
-    "precision": 4
+    "precision": 4,
+    "axi": 6
   },
   "jpeg_checker_negative_test": {
     "test": "reject_invalid_huffman_table",

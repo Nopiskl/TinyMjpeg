@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="474" viewBox="0 0 1440 474"
+     role="img" aria-labelledby="title description">
+  <title id="title">TinyMjpeg memory-to-memory integration</title>
+  <desc id="description">The Linux V4L2 M2M driver configures the AXI wrapper and coordinates two
+    external DMA channels. Read DMA streams the OUTPUT buffer into the encoder.
+    Write DMA transfers the JPEG packet to the CAPTURE buffer.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="11" markerHeight="12" refX="10" refY="6"
+            orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 11 6 0 12Z" fill="#243952"/>
+    </marker>
+    <marker id="control" markerWidth="10" markerHeight="10" refX="9" refY="5"
+            orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 10 5 0 10Z" fill="#177664"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; font-size: 22px; text-anchor: middle; fill: #172f46 }
+      .title { font-size: 27px; font-weight: bold; text-anchor: start }
+      .module { font-family: Consolas, monospace; font-size: 21px; text-anchor: end; fill: #365772 }
+      .label { font-weight: bold }
+      .note { font-size: 20px; fill: #354f67 }
+      .bus { font-size: 20px; font-weight: bold; fill: #136351 }
+      .io { fill: #e6def7; stroke: #67548c; stroke-width: 2 }
+      .platform { fill: #d4f0e5; stroke: #267862; stroke-width: 2 }
+      .stage { fill: #ffebd3; stroke: #945a2e; stroke-width: 2 }
+      .data { fill: none; stroke: #243952; stroke-width: 2.6; marker-end: url(#arrow) }
+      .ctrl { fill: none; stroke: #177664; stroke-width: 2.4; stroke-dasharray: 7 5;
+              marker-start: url(#control); marker-end: url(#control) }
+    </style>
+  </defs>
+  <rect width="1440" height="474" fill="white"/>
+
+  <!-- Linux queues and job control. -->
+  <rect x="534" y="14" width="372" height="54" rx="10" fill="#eef4fa" stroke="#41658b" stroke-width="2"/>
+  <text class="label" x="720" y="49">Linux application</text>
+  <path class="ctrl" d="M720 70V112"/>
+  <text class="note" x="833" y="98">V4L2 · MMAP</text>
+  <rect class="platform" x="212" y="114" width="1016" height="64" rx="12"/>
+  <text class="label" x="400" y="154">TinyMjpeg V4L2 M2M driver</text>
+  <path d="M583 125V167" stroke="#72ac9f" stroke-width="2"/>
+  <text x="904" y="154">Buffer pairing · Frame configuration · DMA completion</text>
+
+  <path class="ctrl" d="M292 180V306"/>
+  <path class="ctrl" d="M720 180V240"/>
+  <path class="ctrl" d="M1148 180V306"/>
+  <text class="bus" x="209" y="219">DMAengine</text>
+  <text class="bus" x="798" y="219">AXI4-Lite</text>
+  <text class="bus" x="1231" y="219">DMAengine</text>
+
+  <!-- DMA is supplied by the platform, outside the IP boundary. -->
+  <rect x="407" y="242" width="626" height="216" rx="30" fill="#e2edfa" stroke="#41658b" stroke-width="2"/>
+  <text class="title" x="431" y="283">AXI wrapper</text>
+  <text class="module" x="1009" y="282">tinymjpeg_axi</text>
+  <rect class="io" x="14" y="308" width="158" height="82" rx="11"/>
+  <rect class="platform" x="212" y="308" width="160" height="82" rx="11"/>
+  <rect class="stage" x="431" y="308" width="147" height="82" rx="10"/>
+  <rect class="stage" x="614" y="308" width="212" height="82" rx="10"/>
+  <rect class="stage" x="862" y="308" width="147" height="82" rx="10"/>
+  <rect class="platform" x="1068" y="308" width="160" height="82" rx="11"/>
+  <rect class="io" x="1268" y="308" width="158" height="82" rx="11"/>
+  <text class="label" x="93" y="343">OUTPUT</text>
+  <text class="note" x="93" y="372">YUYV buffer</text>
+  <text class="label" x="292" y="343">Read DMA</text>
+  <text class="note" x="292" y="372">tx · MM2S</text>
+  <text class="label" x="504" y="343">Unpack</text>
+  <text class="note" x="504" y="372">YUYV pixels</text>
+  <text class="label" x="720" y="343">JPEG encoder</text>
+  <text class="note" x="720" y="372">Full mode · 4:2:2</text>
+  <text class="label" x="936" y="343">Pack bytes</text>
+  <text class="note" x="936" y="372">Limit length</text>
+  <text class="label" x="1148" y="343">Write DMA</text>
+  <text class="note" x="1148" y="372">rx · S2MM</text>
+  <text class="label" x="1347" y="343">CAPTURE</text>
+  <text class="note" x="1347" y="372">JPEG buffer</text>
+  <path class="data" d="M173 349H210"/>
+  <path class="data" d="M373 349H429"/>
+  <path class="data" d="M579 349H612"/>
+  <path class="data" d="M827 349H860"/>
+  <path class="data" d="M1010 349H1066"/>
+  <path class="data" d="M1229 349H1266"/>
+  <text class="note" x="720" y="431">AXI4-Stream · 16, 32 or 64 bits · One packet per frame</text>
+</svg>

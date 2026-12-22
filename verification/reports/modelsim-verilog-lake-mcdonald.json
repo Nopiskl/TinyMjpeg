@@ -1,0 +1,78 @@
+{
+  "project": "TinyMjpeg",
+  "case": "lake-mcdonald-720p",
+  "simulator": "ModelSim SE-64 2020.4",
+  "language": "verilog",
+  "testbench": "tb/tb_mjpegzero_enc.sv",
+  "mode": "Full",
+  "quality": 95,
+  "input": {
+    "file": "docs/assets/lake-mcdonald.jpg",
+    "sha256": "20ed52b777c29346023d0863c972d14b064af42033b0c72eaa9e0dfc18ed5f35",
+    "photo": "https://commons.wikimedia.org/wiki/File:Stanton_Mountain_reflected_in_Lake_McDonald.jpg",
+    "author": "GlacierNPS",
+    "source_dimensions": [
+      1280,
+      851
+    ],
+    "crop_xywh": [
+      0,
+      64,
+      1280,
+      720
+    ],
+    "conversion": "model/yuyv_convert.py:rgb_array_to_yuyv_words",
+    "format": "YUYV",
+    "bytes": 1843200,
+    "yuyv_sha256": "067b5e6c1278064bd53b058a9e9eb701895bd7407bfc14a9c592e0dbf2aabcf0"
+  },
+  "output": {
+    "file": "docs/assets/lake-mcdonald-q95.jpg",
+    "dimensions": [
+      1280,
+      720
+    ],
+    "bytes": 380202,
+    "sha256": "e3f2b1ffb018c076ea9eaa179418c1dd8e0b7dbcef7e0d9f0a9d92006fff9a5a",
+    "pillow_full_decode": true,
+    "sampling_422": true,
+    "quantization_tables_match": true,
+    "huffman_tables_match": true
+  },
+  "testbench_status": "PASS",
+  "coefficient_count": 1843200,
+  "fixed_point": {
+    "model": "scripts/verify_stream.py:fixed_coefficients",
+    "mismatches": 0,
+    "status": "PASS"
+  },
+  "floating_point": {
+    "model": "model/jpeg_encoder.py:encode_jpeg_from_planes",
+    "max_dc_difference": 1,
+    "max_ac_difference": 2,
+    "coefficient_tolerance": 1,
+    "outside_tolerance": 7,
+    "status": "FAIL"
+  },
+  "source_sha256": {
+    "rtl/verilog/bram_sdp.v": "7fcf99b60a4a9afdf92816e0e1cab85bbaf41438107fdb483ab8d981efaed32d",
+    "rtl/verilog/dct_1d.v": "9535f72a767856b5d14a86f3ab5ce32f50513f1cf6946fb6625ad6009ab6bd9e",
+    "rtl/verilog/dct_2d.v": "69264eafa81baa42fa03706f43a5e78f811950b0f2614159d9be4b50af56e69a",
+    "rtl/verilog/input_buffer.v": "dcb8768a9eb0e5e22b81c06d946d5673a3eb37da9c4b0a9614de8ddb811eed97",
+    "rtl/verilog/quantizer.v": "fb89dd16a0b49961fcdd0fa0db5cdcb28fda799288af366e3bf66a9ba8316692",
+    "rtl/verilog/huffman_encoder.v": "62f17a9984142742f44c3d885a7853eb1a2b2c65aefaf8263528ad9f09322155",
+    "rtl/verilog/bitstream_packer.v": "2d286b628b392d13c3d876cf93bbf301a4b5629c62f676b5d254ffadee64644c",
+    "rtl/verilog/jfif_writer.v": "17f73850efe652333bec0d912a017093525f52a758554c9894d9081f9a0106b2",
+    "rtl/verilog/axi4_lite_regs.v": "f65542793fe7d4abbd88123e743728a43bd73df986a046c853f1fe1366c462fd",
+    "rtl/verilog/rgb_to_ycbcr.v": "cffbacbfb2749e3187f32a7f426f6e169e917ba7767ec276c137a6b9ff87744a",
+    "rtl/verilog/axis_frame_adapter.v": "483f9d252331e3110aa8b16c3adf709b07bb09154fc20627e77d5d7962d8d858",
+    "rtl/verilog/mjpegzero_enc_top.v": "2082b93b5ce606b96c78a9a37532698c8644556e0674e73db3b4040745b71187",
+    "tb/tb_mjpegzero_enc.sv": "b63cedc8c25c92158fcc695d02e5c7dfea5f034cb7e52503c5d19add100a8124",
+    "model/yuyv_convert.py": "72b4755a4000f1e56f5a5b93b630e6cdb4ae03b53bb3b75632371d0848e0d0d1",
+    "model/jpeg_encoder.py": "2537758798426823f6d953882b891e7a3afddeb44a63a20ddae9be991c90e285",
+    "model/jpeg_common.py": "19257741a325de25d6e821c572a46066cfaebc2095998698b7317e380d40dc66",
+    "scripts/verify_stream.py": "af4a064ea0276f3ad9563693b74ead878f1f430ecd6232f3caf539419a3bc624",
+    "scripts/verify_rtl_sim.py": "1ef43a6d0d14085a859beb65466a585bfdf024f4252bafff592e59b78dbdc581",
+    "scripts/run_sim.py": "cedb9976232f6dcd8be83701592c88ef1076d83a39e4cf12bc6efccc1df579a7"
+  }
+}

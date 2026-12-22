@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="414" viewBox="0 0 1440 414"
+     role="img" aria-labelledby="title description">
+  <title id="title">TinyMjpeg encoder pipeline</title>
+  <desc id="description">Select RGB888 video, YUYV video or a whole-frame YUYV packet at synthesis.
+    The line buffer feeds 8 by 8 blocks through the DCT, quantizer, Huffman encoder,
+    bitstream packer and JFIF writer. The output is an 8-bit JPEG stream.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="11" markerHeight="12" refX="10" refY="6"
+            orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 11 6 0 12Z" fill="#243952"/>
+    </marker>
+    <marker id="control" markerWidth="10" markerHeight="10" refX="9" refY="5"
+            orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 10 5 0 10Z" fill="#177664"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; font-size: 22px; text-anchor: middle; fill: #172f46 }
+      .title { font-weight: bold; font-size: 28px; text-anchor: start }
+      .module { font-family: Consolas, monospace; font-size: 21px; text-anchor: end; fill: #365772 }
+      .port { font-size: 20px; font-weight: bold; fill: #514377 }
+      .label { font-weight: bold }
+      .note { font-size: 20px; fill: #354f67 }
+      .io { fill: #e6def7; stroke: #67548c; stroke-width: 2 }
+      .stage { fill: #ffebd3; stroke: #945a2e; stroke-width: 2 }
+      .data { fill: none; stroke: #243952; stroke-width: 2.6; marker-end: url(#arrow) }
+      .ctrl { fill: none; stroke: #177664; stroke-width: 2.4; stroke-dasharray: 7 5; marker-end: url(#control) }
+    </style>
+  </defs>
+  <rect width="1440" height="414" fill="white"/>
+  <rect x="205" y="14" width="1030" height="386" rx="34" fill="#e2edfa" stroke="#41658b" stroke-width="2"/>
+  <text class="title" x="231" y="58">JPEG encoder core</text>
+  <text class="module" x="1209" y="57">mjpegzero_enc_top</text>
+  <path d="M231 76H1209" stroke="#a4bad2" stroke-width="1.5"/>
+
+  <!-- The three alternatives share a single physical AXI4-Stream port. -->
+  <text class="port" x="94" y="54">AXI4-Stream</text>
+  <text class="note" x="94" y="79">Select one</text>
+  <g class="io">
+    <rect x="14" y="100" width="160" height="72" rx="11"/>
+    <rect x="14" y="201" width="160" height="72" rx="11"/>
+    <rect x="14" y="302" width="160" height="72" rx="11"/>
+    <rect x="1266" y="201" width="160" height="72" rx="11"/>
+  </g>
+  <text class="label" x="94" y="131">RGB888</text>
+  <text class="note" x="94" y="156">24-bit video</text>
+  <text class="label" x="94" y="232">YUYV</text>
+  <text class="note" x="94" y="257">16-bit video</text>
+  <text class="label" x="94" y="333">YUYV</text>
+  <text class="note" x="94" y="358">Frame packet</text>
+  <text class="port" x="1346" y="181">AXI4-Stream</text>
+  <text class="label" x="1346" y="232">JPEG</text>
+  <text class="note" x="1346" y="257">8-bit stream</text>
+
+  <g class="stage">
+    <rect x="231" y="104" width="170" height="64" rx="9"/>
+    <rect x="231" y="306" width="170" height="64" rx="9"/>
+    <rect x="450" y="205" width="121" height="64" rx="9"/>
+    <rect x="599" y="205" width="97" height="64" rx="9"/>
+    <rect x="724" y="205" width="123" height="64" rx="9"/>
+    <rect x="875" y="205" width="114" height="64" rx="9"/>
+    <rect x="1017" y="205" width="91" height="64" rx="9"/>
+    <rect x="1136" y="205" width="73" height="64" rx="9"/>
+  </g>
+  <text x="316" y="144">RGB to YUYV</text>
+  <text x="316" y="346">Frame adapter</text>
+  <text x="510" y="245">Line buffer</text>
+  <text x="648" y="245">2D DCT</text>
+  <text x="785" y="245">Quantizer</text>
+  <text x="932" y="245">Huffman</text>
+  <text x="1062" y="245">Packer</text>
+  <text x="1173" y="245">JFIF</text>
+  <path class="data" d="M175 136H229"/>
+  <path class="data" d="M175 338H229"/>
+  <path d="M401 136H425V338H401" fill="none" stroke="#243952" stroke-width="2.6"/>
+  <circle cx="425" cy="237" r="5" fill="#243952"/>
+  <path class="data" d="M175 237H448"/>
+  <path class="data" d="M572 237H597"/>
+  <path class="data" d="M697 237H722"/>
+  <path class="data" d="M848 237H873"/>
+  <path class="data" d="M990 237H1015"/>
+  <path class="data" d="M1109 237H1134"/>
+  <path class="data" d="M1210 237H1264"/>
+
+  <!-- Frame settings and the Full-mode quantization table read port. -->
+  <rect x="450" y="104" width="759" height="64" rx="9" fill="#d4f0e5" stroke="#267862" stroke-width="2"/>
+  <text class="label" x="618" y="144">AXI4-Lite frame control</text>
+  <path d="M785 116V156" stroke="#72ac9f" stroke-width="2"/>
+  <text x="996" y="144">Size · Quality · Restart interval</text>
+  <path class="ctrl" d="M510 169V203"/>
+  <path class="ctrl" d="M785 169V203"/>
+  <path class="ctrl" d="M932 169V203"/>
+  <path class="ctrl" d="M1062 169V203"/>
+  <path class="ctrl" d="M1173 169V203"/>
+  <path class="data" d="M785 270V338H1173V271"/>
+  <text class="note" x="979" y="324">Quantization tables (Full mode)</text>
+
+  <text class="note" x="578" y="313">4:2:2 MCU · four 8×8 blocks</text>
+  <g stroke="#41658b" stroke-width="1.6">
+    <rect x="455" y="329" width="123" height="41" fill="#fff"/>
+    <rect x="578" y="329" width="61" height="41" fill="#c4d8f5"/>
+    <rect x="639" y="329" width="61" height="41" fill="#f5cccd"/>
+    <path d="M516 329V370"/>
+  </g>
+  <text x="486" y="357">Y</text>
+  <text x="547" y="357">Y</text>
+  <text x="609" y="357">Cb</text>
+  <text x="669" y="357">Cr</text>
+</svg>
