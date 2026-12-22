@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+#ifndef TMJ_TEST_MODES_H
+#define TMJ_TEST_MODES_H
+
+enum tmj_mode {
+	TX_FIRST,
+	RX_FIRST,
+	FAIL_TX,
+	FAIL_RX,
+	FAIL_PREP_TX,
+	FAIL_PREP_RX,
+	BAD_PACKET,
+	BAD_KEEP,
+	OVERFLOW,
+	ZERO_BYTES,
+	BAD_LENGTH,
+	BAD_RESIDUE,
+	TIMEOUT,
+	LATE_RX,
+};
+
+#endif

@@ -1,0 +1,333 @@
+{
+  "project": "TinyMjpeg",
+  "completed_utc": "2026-12-21T17:08:38.531891+00:00",
+  "kernel": "vmlinuz-5.15.0-139-generic",
+  "transport": "QEMU ivshmem, simulated DMAengine provider",
+  "driver_sha256": "5d7e741529ff34739ffef80e35bfd94e89329101d6a8f4dd6624c0eab250b543",
+  "compliance": [
+    "Total for tinymjpeg device /dev/video0: 53, Succeeded: 53, Failed: 0, Warnings: 0"
+  ],
+  "checks": [
+    "PASS encoder tool, two frames",
+    "PASS discrete frame sizes and color metadata propagation",
+    "PASS format negotiation, quality, busy queues and short input",
+    "PASS TX first, no early or duplicate dequeue",
+    "PASS RX first, no early or duplicate dequeue",
+    "PASS two handles, six queued pairs, Q95/Q50 and timestamps",
+    "PASS RX prepare failed, error pair and same-stream recovery",
+    "PASS TX prepare failed, error pair and same-stream recovery",
+    "PASS TX DMA error, error pair and same-stream recovery",
+    "PASS RX DMA error, error pair and same-stream recovery",
+    "PASS bad TLAST, error pair and same-stream recovery",
+    "PASS bad TKEEP, error pair and same-stream recovery",
+    "PASS overflow before DMA completion, error pair and same-stream recovery",
+    "PASS zero length, error pair and same-stream recovery",
+    "PASS mismatched counters, error pair and same-stream recovery",
+    "PASS RX residue mismatch, error pair and same-stream recovery",
+    "PASS missing RX timeout, error pair and same-stream recovery",
+    "PASS STREAMOFF during transfer, late RX callback drained and restart",
+    "PASS close during transfer, late RX callback drained and restart",
+    "PASS unbind with active and waiting handles, rebind and encode",
+    "PASS DMA checks, 42 starts, 31 synchronized stops, 3 late callbacks",
+    "PASS 1280x720 Q95, userspace JPEG matches archived RTL"
+  ],
+  "rtl": [
+    {
+      "job": 1,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 2,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 3,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 4,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 5,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 6,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 7,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 8,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 9,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 10,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 11,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 12,
+      "width": 64,
+      "height": 8,
+      "quality": 50,
+      "capacity": 5120,
+      "bytes": 705,
+      "sha256": "78196c6f2ab42f2e7754319db2d549bd624dde1a12ff15d2fc4138c368729ce6"
+    },
+    {
+      "job": 13,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 14,
+      "width": 64,
+      "height": 8,
+      "quality": 50,
+      "capacity": 5120,
+      "bytes": 705,
+      "sha256": "78196c6f2ab42f2e7754319db2d549bd624dde1a12ff15d2fc4138c368729ce6"
+    },
+    {
+      "job": 15,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 16,
+      "width": 64,
+      "height": 8,
+      "quality": 50,
+      "capacity": 5120,
+      "bytes": 705,
+      "sha256": "78196c6f2ab42f2e7754319db2d549bd624dde1a12ff15d2fc4138c368729ce6"
+    },
+    {
+      "job": 17,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 18,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 20,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 22,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 24,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 26,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 28,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 30,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 31,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 32,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 33,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 34,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 36,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 638,
+      "sha256": "a6528d01232546343b73e989bdde969ae976a59ef61dde3a0d821d62e2e4526f"
+    },
+    {
+      "job": 38,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 40,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 42,
+      "width": 64,
+      "height": 8,
+      "quality": 95,
+      "capacity": 5120,
+      "bytes": 861,
+      "sha256": "eef8434a2ef411758f805d1fcba7deee74bee7f8edff984a6fab0e92f9e09387"
+    },
+    {
+      "job": 43,
+      "width": 1280,
+      "height": 720,
+      "quality": 95,
+      "capacity": 1847296,
+      "bytes": 776979,
+      "sha256": "65381d6bb402cec52b19c2167860532dfaac7d9b9bd85a87d365cca0a455f7c7"
+    }
+  ]
+}

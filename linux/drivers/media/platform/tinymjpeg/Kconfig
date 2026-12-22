@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config VIDEO_TINYMJPEG
+	tristate "TinyMjpeg AXI JPEG encoder"
+	depends on VIDEO_DEV && OF && DMA_ENGINE
+	select VIDEOBUF2_DMA_CONTIG
+	select V4L2_MEM2MEM_DEV
+	help
+	  Single-plane YUYV to JPEG encoder with an AXI4-Lite control port
+	  and two external DMAengine stream channels. The receive channel
+	  must support variable-length packets terminated by TLAST.

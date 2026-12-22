@@ -1,0 +1,41 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+trap 'echo "GUEST FAILED"; poweroff -f' EXIT
+for mod in mc videodev videobuf2-common videobuf2-memops videobuf2-v4l2 \
+           videobuf2-dma-contig v4l2-mem2mem tmj_sim tinymjpeg; do
+    insmod "/$mod.ko"
+done
+test -c /dev/video0
+echo "Guest kernel $(uname -r), TinyMjpeg registered"
+echo 4 > /proc/sys/kernel/printk
+if test -x /bin/v4l2-compliance; then
+    LD_LIBRARY_PATH=/lib /bin/v4l2-compliance -C never -d /dev/video0 -s 2 --stream-from=/input.yuyv
+fi
+/encode /dev/video0 64 8 95 /input.yuyv /first.jpg /other.yuyv /second.jpg
+cmp /first.jpg /reference.jpg
+cmp /second.jpg /other.jpg
+echo "PASS encoder tool, two frames"
+/test-v4l2
+test "$(cat /sys/module/tmj_sim/parameters/faults)" = 0
+rmmod tinymjpeg
+test ! -e /dev/video0
+rmmod tmj_sim
+if test -f /hd.yuyv; then
+    insmod /tmj_sim.ko hd=1
+    insmod /tinymjpeg.ko
+    /encode /dev/video0 1280 720 95 /hd.yuyv /hd.jpg
+    sha256sum -c /hd.sha256
+    test "$(cat /sys/module/tmj_sim/parameters/faults)" = 0
+    rmmod tinymjpeg
+    rmmod tmj_sim
+    echo "PASS 1280x720 Q95, userspace JPEG matches archived RTL"
+fi
+echo "TINY_MJPEG_GUEST_PASS"
+trap - EXIT
+poweroff -f

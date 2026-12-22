@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Example for a bus with one address cell and one size cell.
+// Replace the address and DMA specifiers with the platform's assignments.
+jpeg-encoder@40000000 {
+	compatible = "tinymjpeg,axi-1.0";
+	reg = <0x40000000 0x40>;
+	clocks = <&encoder_clk>;
+	dmas = <&stream_dma 0>, <&stream_dma 1>;
+	dma-names = "tx", "rx";
+};
